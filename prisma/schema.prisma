@@ -361,17 +361,18 @@ enum PaymentStatus {
 }
 
 model Payment {
-  id         String        @id @default(cuid())
-  orderId    String
-  order      Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  gateway    String
-  amount     Int // Toman
-  authority  String?       @unique
-  refId      String?
-  cardPan    String? // masked, as returned by the gateway
-  status     PaymentStatus @default(INITIATED)
-  createdAt  DateTime      @default(now())
-  verifiedAt DateTime?
+  id               String        @id @default(cuid())
+  orderId          String
+  order            Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  gateway          String
+  gatewayConfigKey String? // Credential originally used to start this payment; legacy payments use the server settings.
+  amount           Int // Toman
+  authority        String?       @unique
+  refId            String?
+  cardPan          String? // masked, as returned by the gateway
+  status           PaymentStatus @default(INITIATED)
+  createdAt        DateTime      @default(now())
+  verifiedAt       DateTime?
 
   @@index([orderId])
 }

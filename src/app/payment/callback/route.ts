@@ -26,13 +26,18 @@ export async function GET(req: NextRequest) {
   const result = `/checkout/result/${payment.order.number}`;
 
   if (payment.status === "SUCCEEDED") return to(result); // idempotent refresh
-  if (payment.status === "FAILED" || status !== "OK") {
+  if (payment.status === "FAILED" || status !== "OK" || payment.amount !== payment.order.total) {
     await db.payment.updateMany({ where: { id: payment.id, status: "INITIATED" }, data: { status: "FAILED" } });
     return to(`${result}?status=failed`);
   }
 
-  const verified = await verifyPayment(authority, payment.amount);
-  if (!verified.ok || payment.amount !== payment.order.total) {
+  const verified = await verifyPayment({ ...payment, authority });
+  if (!verified.ok) {
+    if (verified.retryable) {
+      return new NextResponse("تأیید پرداخت موقتاً در دسترس نیست. لطفاً چند لحظه دیگر همین صفحه را تازه‌سازی کنید.", {
+        status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "Retry-After": "30", "Cache-Control": "no-store" },
+      });
+    }
     await db.payment.updateMany({ where: { id: payment.id, status: "INITIATED" }, data: { status: "FAILED" } });
     return to(`${result}?status=failed`);
   }

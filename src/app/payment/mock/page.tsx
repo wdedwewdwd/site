@@ -9,7 +9,7 @@ export const metadata = { title: "درگاه آزمایشی", robots: { index: f
 export default async function MockGatewayPage({ searchParams }: PageProps<"/payment/mock">) {
   if (isProd || env.PAYMENT_PROVIDER !== "mock") notFound();
   const authority = String((await searchParams).authority ?? "");
-  const payment = await db.payment.findUnique({ where: { authority }, select: { amount: true, order: { select: { number: true } } } });
+  const payment = await db.payment.findUnique({ where: { authority, gateway: "mock" }, select: { amount: true, order: { select: { number: true } } } });
   if (!payment) notFound();
 
   const back = (status: string) => `/payment/callback?Authority=${encodeURIComponent(authority)}&Status=${status}`;

@@ -23,10 +23,11 @@ export default async function CheckoutPaymentPage({ searchParams }: PageProps<"/
   const shipping = SHIPPING_METHODS.find((m) => m === sp.shipping) as ShippingMethod | undefined;
   if (!shipping || (needsAddress(shipping) && !addressId)) redirect("/checkout");
 
-  const [cart, address, config] = await Promise.all([
+  const [cart, address, config, onlineEnabled] = await Promise.all([
     getCart(),
     addressId ? db.address.findFirst({ where: { id: addressId, userId: user.id } }) : null,
     getShippingConfig(),
+    onlinePaymentEnabled(),
   ]);
   if (!cart || cart.items.length === 0 || !cart.allAvailable) redirect("/cart");
   const method = config.methods[shipping];
@@ -48,7 +49,7 @@ export default async function CheckoutPaymentPage({ searchParams }: PageProps<"/
         addressId={addressId ?? ""}
         shipping={shipping}
         total={total}
-        onlineEnabled={onlinePaymentEnabled()}
+        onlineEnabled={onlineEnabled}
         summary={
           <dl className="flex flex-col gap-4">
             <SummaryRow label={`قیمت کالاها (${faDigits(cart.count)} کالا)`} value={cart.subtotal} />

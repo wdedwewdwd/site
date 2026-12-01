@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Boxes, ChartNoAxesCombined, Contact, FolderTree, GalleryHorizontalEnd, Headset, LayoutDashboard, LogOut, Menu, MessageSquareText, MessagesSquare, Percent, Settings, ShoppingBag, Smartphone, Store, Truck, Users, X } from "lucide-react";
+import { Boxes, ChartNoAxesCombined, Contact, CreditCard, FolderTree, GalleryHorizontalEnd, Headset, LayoutDashboard, LogOut, Menu, MessageSquareText, MessagesSquare, Percent, Settings, ShoppingBag, Smartphone, Store, Truck, Users, X } from "lucide-react";
 import { logoutAction } from "@/app/actions/auth";
 import { LogoLockup, LogoMark } from "@/components/brand/Logo";
 import { faDigits } from "@/lib/format";
 import { useStaffChat } from "./chat/StaffChatProvider";
 
 type BadgeKey = "orders" | "tickets" | "chat" | "reviews";
-type Item = { href: string; label: string; Icon: typeof Boxes; exact?: boolean; badgeKey?: BadgeKey };
+type Item = { href: string; label: string; Icon: typeof Boxes; exact?: boolean; badgeKey?: BadgeKey; adminOnly?: boolean };
 
 /** The admin menu, grouped by what the owner is doing. */
 const GROUPS: { title?: string; items: Item[] }[] = [
@@ -47,6 +47,7 @@ const GROUPS: { title?: string; items: Item[] }[] = [
   {
     title: "تنظیمات فروشگاه",
     items: [
+      { href: "/admin/payments", label: "درگاه پرداخت", Icon: CreditCard, adminOnly: true },
       { href: "/admin/shipping", label: "روش‌های ارسال", Icon: Truck },
       { href: "/admin/contact", label: "اطلاعات تماس و شبکه‌ها", Icon: Contact },
       { href: "/admin/sms", label: "سامانه پیامک", Icon: Smartphone },
@@ -154,7 +155,7 @@ function NavContent({
           <div key={gi} className={gi > 0 ? "mt-4" : ""}>
             {g.title && <p className="mb-1.5 px-3 text-[11px] font-bold tracking-wide text-white/40">{g.title}</p>}
             <ul className="flex flex-col gap-0.5">
-              {g.items.map(({ href, label, Icon, exact, badgeKey }) => {
+              {g.items.filter((item) => !item.adminOnly || role === "ADMIN").map(({ href, label, Icon, exact, badgeKey }) => {
                 const active = exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
                 const badge = badgeKey ? badges[badgeKey] : 0;
                 return (

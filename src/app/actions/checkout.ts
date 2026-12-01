@@ -31,7 +31,7 @@ export async function placeOrder(input: z.input<typeof placeSchema>): Promise<Re
   const parsed = placeSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "اطلاعات سفارش نامعتبر است." };
   const { addressId, shipping } = parsed.data;
-  if (!onlinePaymentEnabled()) return { ok: false, error: "پرداخت آنلاین هنوز فعال نشده است؛ برای ثبت سفارش با پشتیبانی تماس بگیرید." };
+  if (!(await onlinePaymentEnabled())) return { ok: false, error: "پرداخت آنلاین هنوز فعال نشده است؛ برای ثبت سفارش با پشتیبانی تماس بگیرید." };
 
   const rl = await rateLimit(`checkout:${user.id}`, 10, 600);
   if (!rl.ok) return { ok: false, error: "تعداد درخواست‌ها زیاد است. چند دقیقه دیگر تلاش کنید." };

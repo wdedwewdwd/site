@@ -1,7 +1,6 @@
 import "server-only";
 import { db } from "./db";
 import { PAGE_VIEW_RETENTION_DAYS } from "./analytics";
-import { env } from "./env";
 import { AUTO_CANCEL_NOTE } from "./order-flow";
 import { startPayment } from "./payment";
 
@@ -47,12 +46,11 @@ export async function beginOnlinePayment(order: { id: string; number: number; to
   const res = await startPayment({
     amountToman: order.total,
     description: `پرداخت سفارش شماره ${order.number} آریزون یدک`,
-    callbackUrl: new URL("/payment/callback", env.APP_URL).toString(),
     mobile,
   });
   if (!res.ok) return res;
   await db.payment.create({
-    data: { orderId: order.id, gateway: env.PAYMENT_PROVIDER, amount: order.total, authority: res.authority },
+    data: { orderId: order.id, gateway: res.gateway, gatewayConfigKey: res.configKey, amount: order.total, authority: res.authority },
   });
   return res;
 }

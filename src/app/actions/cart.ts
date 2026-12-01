@@ -18,7 +18,7 @@ async function throttle() {
 
 const addSchema = z.object({ productId: idSchema, quantity: z.number().int().min(1).max(MAX_QTY_PER_ITEM).default(1) });
 
-export async function addToCart(input: { productId: string; quantity?: number }): Promise<ActionResult> {
+export async function addToCart(input: { productId: string; quantity?: number }): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
   const parsed = addSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "درخواست نامعتبر است." };
   if (!(await throttle())) return { ok: false, error: "درخواست‌های زیاد؛ کمی صبر کنید." };
@@ -38,7 +38,10 @@ export async function addToCart(input: { productId: string; quantity?: number })
     update: { quantity: next },
   });
   revalidatePath("/", "layout");
-  return { ok: true, message: "به سبد خرید اضافه شد." };
+  return {
+    ok: true,
+    message: next > (existing?.quantity ?? 0) ? "به سبد خرید شما اضافه شد" : "این کالا در سبد خرید شماست",
+  };
 }
 
 const qtySchema = z.object({ productId: idSchema, quantity: z.number().int().min(0).max(MAX_QTY_PER_ITEM) });

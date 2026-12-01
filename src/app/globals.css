@@ -184,6 +184,12 @@ label,
   }
 }
 
+@keyframes cart-toast-countdown {
+  to {
+    transform: scaleX(0);
+  }
+}
+
 /* Printed price list (/admin/print/products): A4 with page numbers at the bottom. Named page, so other printouts
    (invoices) keep the browser's default page settings. */
 @page price-list {

@@ -145,9 +145,8 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
               </p>
             </div>
             {inStock ? (
-              <div className="hidden flex-wrap gap-3 md:flex">
+              <div className="hidden md:block">
                 <AddToCartButton productId={product.id} variant="full" />
-                <AddToCartButton productId={product.id} variant="full" buyNow />
               </div>
             ) : (
               <div className="flex flex-col items-end gap-2">
@@ -218,7 +217,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
         </section>
       )}
 
-      {/* Phones: price and buy buttons stay in reach above the bottom navigation. */}
+      {/* Phones: the price and add-to-cart button stay above the bottom navigation. */}
       {inStock && (
         <>
           <div className="h-16 md:hidden" aria-hidden />

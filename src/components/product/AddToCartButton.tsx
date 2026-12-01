@@ -1,30 +1,25 @@
 "use client";
 
 import { useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { LoaderCircle, Plus } from "lucide-react";
 import { addToCart } from "@/app/actions/cart";
-import { toast } from "@/components/ui/Toaster";
+import { toast, toastCartAdded } from "@/components/ui/Toaster";
 
 type Props = {
   productId: string;
   disabled?: boolean;
   variant?: "icon" | "pill" | "full";
-  buyNow?: boolean;
-  label?: string;
   className?: string;
 };
 
-export function AddToCartButton({ productId, disabled, variant = "icon", buyNow, label, className = "" }: Props) {
+export function AddToCartButton({ productId, disabled, variant = "icon", className = "" }: Props) {
   const [pending, start] = useTransition();
-  const router = useRouter();
 
   const onClick = () =>
     start(async () => {
       const res = await addToCart({ productId });
       if (!res.ok) return toast(res.error, "error");
-      if (buyNow) router.push("/cart");
-      else toast(res.message ?? "اضافه شد");
+      toastCartAdded(res.message);
     });
 
   if (variant === "icon") {
@@ -59,10 +54,10 @@ export function AddToCartButton({ productId, disabled, variant = "icon", buyNow,
       type="button"
       onClick={onClick}
       disabled={disabled || pending}
-      className={`${buyNow ? "btn-outline min-w-32" : "btn-primary min-w-40"} ${className}`}
+      className={`btn-primary min-w-40 ${className}`}
     >
       {pending && <LoaderCircle className="size-4 animate-spin" />}
-      {label ?? (buyNow ? "خرید فوری" : "افزودن به سبد خرید")}
+      افزودن به سبد خرید
     </button>
   );
 }

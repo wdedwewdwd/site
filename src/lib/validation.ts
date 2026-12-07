@@ -42,8 +42,7 @@ export const otpSchema = z
   .transform((v) => toEnDigits(v).replace(/\s/g, ""))
   .pipe(z.string().regex(new RegExp(`^\\d{${MIN_CODE_LENGTH},${OTP_LENGTH}}$`), "کد تأیید معتبر نیست"));
 
-/** A staff member's fixed login code. */
-/** New or changed staff codes must have 6 digits; older 4–5 digit codes still sign in (and get a warning). */
+/** Maximum length for fixed login codes and the length required for new support codes. */
 export const STAFF_CODE_LENGTH = 6;
 /** Codes anyone would try first: one repeated digit or a straight run (123456, 987654). */
 function guessableCode(code: string) {
@@ -51,10 +50,18 @@ function guessableCode(code: string) {
   const steps = new Set(d.slice(1).map((n, i) => n - d[i]));
   return steps.size === 1 && [0, 1, -1].includes([...steps][0]);
 }
-export const staffCodeSchema = z
-  .string()
-  .regex(new RegExp(`^\\d{${STAFF_CODE_LENGTH}}$`), "کد ورود مدیران و پشتیبان‌ها باید ۶ رقم باشد")
-  .refine((c) => !guessableCode(c), "این کد خیلی ساده است (مثل ۱۲۳۴۵۶ یا ۱۱۱۱۱۱)؛ کد دیگری انتخاب کنید");
+
+export const STAFF_CODE_RULE = {
+  ADMIN: { length: `${MIN_CODE_LENGTH},${STAFF_CODE_LENGTH}`, label: "۴ تا ۶ رقم" },
+  SUPPORT: { length: `${STAFF_CODE_LENGTH}`, label: "۶ رقم" },
+} as const;
+
+export function staffCodeSchema(role: keyof typeof STAFF_CODE_RULE) {
+  const { length, label } = STAFF_CODE_RULE[role];
+  return z.string()
+    .regex(new RegExp(`^\\d{${length}}$`), `کد ورود باید ${label} باشد`)
+    .refine((code) => !guessableCode(code), "کد ورود نباید از رقم‌های یکسان یا پشت‌سرهم تشکیل شود");
+}
 
 /** Iranian postal codes are 10 digits. Optional: an empty value becomes null. */
 export const optionalPostalCodeSchema = z

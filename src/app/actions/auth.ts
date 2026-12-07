@@ -66,7 +66,7 @@ export async function verifyOtpAction(_: AuthState, formData: FormData): Promise
   const user = existing
     ? await db.user.update({
         where: { id: existing.id },
-        // Older staff codes may be shorter than 6 digits; the panel then asks for a new one.
+        // Keep the advisory in the panel accurate for fixed codes shorter than six digits.
         data: { lastLoginAt: new Date(), ...(isStaffLogin ? { weakStaffCode: code.length < STAFF_CODE_LENGTH } : {}) },
       })
     : await db.user.create({ data: { phone, lastLoginAt: new Date() } });

@@ -8,19 +8,20 @@ import { hashPassword } from "@/lib/password";
 import { checkStaffCode } from "@/lib/staff-code";
 import { rateLimit } from "@/lib/rate-limit";
 import { clientIp } from "@/lib/request";
-import { staffCodeSchema, toEnDigits } from "@/lib/validation";
+import { STAFF_CODE_LENGTH, staffCodeSchema, toEnDigits } from "@/lib/validation";
 
 export type ChangePasswordState = { ok: boolean; message: string } | null;
 
 const digits = z.string().transform((v) => toEnDigits(v).trim());
-const changeSchema = z
-  .object({ current: digits, next: digits.pipe(staffCodeSchema), confirm: digits })
+const changeSchema = (role: "ADMIN" | "SUPPORT") => z
+  .object({ current: digits, next: digits.pipe(staffCodeSchema(role)), confirm: digits })
   .refine((d) => d.next === d.confirm, { message: "تکرار کد جدید مطابقت ندارد", path: ["confirm"] });
 
 /** Changes the signed-in staff member's fixed login code. */
 export async function changeOwnPassword(_: ChangePasswordState, formData: FormData): Promise<ChangePasswordState> {
   const staff = await requireStaff(["ADMIN", "SUPPORT"]);
-  const parsed = changeSchema.safeParse(Object.fromEntries(formData));
+  if (staff.role === "CUSTOMER") return { ok: false, message: "دسترسی به این بخش مجاز نیست." };
+  const parsed = changeSchema(staff.role).safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
 
   const rl = await rateLimit(`admin-pw-change:${staff.id}`, 5, 900);
@@ -33,7 +34,7 @@ export async function changeOwnPassword(_: ChangePasswordState, formData: FormDa
 
   const passwordHash = await hashPassword(parsed.data.next, env.OTP_PEPPER);
   await db.$transaction([
-    db.user.update({ where: { id: user.id }, data: { passwordHash, weakStaffCode: false } }),
+    db.user.update({ where: { id: user.id }, data: { passwordHash, weakStaffCode: parsed.data.next.length < STAFF_CODE_LENGTH } }),
     // Sign out every other device.
     db.session.deleteMany({ where: { userId: user.id } }),
   ]);

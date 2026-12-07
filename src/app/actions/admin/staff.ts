@@ -9,7 +9,7 @@ import { audit } from "@/lib/audit";
 import { hashPassword } from "@/lib/password";
 import { checkStaffCode } from "@/lib/staff-code";
 import { rateLimit } from "@/lib/rate-limit";
-import { idSchema, phoneSchema, staffCodeSchema, text, toEnDigits } from "@/lib/validation";
+import { idSchema, phoneSchema, STAFF_CODE_LENGTH, staffCodeSchema, text, toEnDigits } from "@/lib/validation";
 
 export type StaffFormState = { ok: boolean; message: string } | null;
 
@@ -20,7 +20,7 @@ const lastName = text(50, 0).refine((v) => v === "" || nameRe.test(v), "در ن�
 const role = z.enum(["ADMIN", "SUPPORT"], "نقش را انتخاب کنید");
 
 const addSchema = z
-  .object({ phone: phoneSchema, firstName, lastName, role, code: digits.pipe(staffCodeSchema), confirm: digits, myCode: digits })
+  .object({ phone: phoneSchema, firstName, lastName, role, code: digits, confirm: digits, myCode: digits })
   .refine((d) => d.code === d.confirm, { message: "تکرار کد ورود مطابقت ندارد", path: ["confirm"] });
 
 const updateSchema = z
@@ -29,7 +29,7 @@ const updateSchema = z
     firstName,
     lastName,
     role,
-    code: digits.pipe(z.union([z.literal(""), staffCodeSchema])),
+    code: digits,
     confirm: digits,
     myCode: digits,
   })
@@ -64,6 +64,8 @@ export async function addStaff(_: StaffFormState, formData: FormData): Promise<S
   const parsed = addSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const d = parsed.data;
+  const code = staffCodeSchema(d.role).safeParse(d.code);
+  if (!code.success) return { ok: false, message: code.error.issues[0].message };
 
   const denied = await confirmOwnCode(admin.id, d.myCode);
   if (denied) return { ok: false, message: denied };
@@ -72,7 +74,7 @@ export async function addStaff(_: StaffFormState, formData: FormData): Promise<S
   if (existing?.passwordHash) return { ok: false, message: "این شماره قبلاً در فهرست مدیران است. برای تغییر کد، دکمه «ویرایش» کنار آن را بزنید." };
 
   const passwordHash = await hashPassword(d.code, env.OTP_PEPPER);
-  const data = { firstName: d.firstName, lastName: d.lastName || null, role: d.role, passwordHash, weakStaffCode: false, isActive: true };
+  const data = { firstName: d.firstName, lastName: d.lastName || null, role: d.role, passwordHash, weakStaffCode: d.code.length < STAFF_CODE_LENGTH, isActive: true };
   const user = existing
     ? // A customer who already has an account keeps their orders and addresses; old sessions end.
       (await db.$transaction([db.user.update({ where: { id: existing.id }, data }), db.session.deleteMany({ where: { userId: existing.id } })]))[0]
@@ -88,6 +90,11 @@ export async function updateStaff(_: StaffFormState, formData: FormData): Promis
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const d = parsed.data;
   if (d.id === admin.id) return { ok: false, message: "کد خودتان را از بخش «کد ورود ثابت من» تغییر دهید." };
+  const codeChanged = d.code !== "";
+  if (codeChanged) {
+    const code = staffCodeSchema(d.role).safeParse(d.code);
+    if (!code.success) return { ok: false, message: code.error.issues[0].message };
+  }
 
   const target = await db.user.findFirst({ where: { id: d.id, ...staffWhere }, select: { id: true, role: true, passwordHash: true } });
   if (!target) return { ok: false, message: "این حساب پیدا نشد." };
@@ -96,7 +103,6 @@ export async function updateStaff(_: StaffFormState, formData: FormData): Promis
   const denied = await confirmOwnCode(admin.id, d.myCode);
   if (denied) return { ok: false, message: denied };
 
-  const codeChanged = d.code !== "";
   const roleChanged = d.role !== target.role;
   await db.$transaction([
     db.user.update({
@@ -105,7 +111,7 @@ export async function updateStaff(_: StaffFormState, formData: FormData): Promis
         firstName: d.firstName,
         lastName: d.lastName || null,
         role: d.role,
-        ...(codeChanged ? { passwordHash: await hashPassword(d.code, env.OTP_PEPPER), weakStaffCode: false } : {}),
+        ...(codeChanged ? { passwordHash: await hashPassword(d.code, env.OTP_PEPPER), weakStaffCode: d.code.length < STAFF_CODE_LENGTH } : {}),
       },
     }),
     // A new code or different access level signs the person out everywhere.

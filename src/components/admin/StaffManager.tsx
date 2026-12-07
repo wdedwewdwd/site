@@ -3,6 +3,7 @@
 import { useActionState, useCallback, useEffect, useState, useTransition } from "react";
 import { LoaderCircle, Pencil, Plus, ShieldCheck, UserMinus, X } from "lucide-react";
 import { addStaff, removeStaff, updateStaff, type StaffFormState } from "@/app/actions/admin/staff";
+import { STAFF_CODE_LENGTH, STAFF_CODE_RULE } from "@/lib/validation";
 
 export type StaffRow = {
   id: string;
@@ -17,6 +18,7 @@ export type StaffRow = {
 };
 
 const ROLE_LABEL = { ADMIN: "مدیر کل", SUPPORT: "پشتیبان", CUSTOMER: "بدون دسترسی" } as const;
+type StaffRole = keyof typeof STAFF_CODE_RULE;
 
 const codeInput = "input py-2 tracking-[0.3em]";
 
@@ -24,7 +26,7 @@ function CodeField({ name, label, required, autoComplete = "new-password" }: { n
   return (
     <label className="flex flex-col gap-1 text-xs font-bold">
       {label}
-      <input name={name} type="password" inputMode="numeric" pattern="[0-9۰-۹]*" maxLength={6} autoComplete={autoComplete} required={required} dir="ltr" className={codeInput} />
+      <input name={name} type="password" inputMode="numeric" pattern="[0-9۰-۹٠-٩]*" maxLength={STAFF_CODE_LENGTH} autoComplete={autoComplete} required={required} dir="ltr" className={codeInput} />
     </label>
   );
 }
@@ -46,11 +48,11 @@ function NameFields({ first, last }: { first?: string; last?: string }) {
   );
 }
 
-function RoleField({ value = "ADMIN" }: { value?: string }) {
+function RoleField({ value, onChange }: { value: StaffRole; onChange: (role: StaffRole) => void }) {
   return (
     <label className="flex flex-col gap-1 text-xs font-bold">
       سطح دسترسی
-      <select name="role" defaultValue={value === "SUPPORT" ? "SUPPORT" : "ADMIN"} className="input py-2">
+      <select name="role" value={value} onChange={(event) => onChange(event.target.value === "SUPPORT" ? "SUPPORT" : "ADMIN")} className="input py-2">
         <option value="ADMIN">مدیر کل (همه بخش‌ها)</option>
         <option value="SUPPORT">پشتیبان (سفارش‌ها، گفتگو و تیکت‌ها)</option>
       </select>
@@ -95,6 +97,7 @@ function useStaffAction(fn: (state: StaffFormState, formData: FormData) => Promi
 
 function AddStaffForm({ onClose, onDone }: { onClose: () => void; onDone: (message: string) => void }) {
   const [state, onSubmit, pending] = useStaffAction(addStaff);
+  const [role, setRole] = useState<StaffRole>("ADMIN");
   useEffect(() => {
     if (state?.ok) onDone(state.message);
   }, [state, onDone]);
@@ -106,8 +109,8 @@ function AddStaffForm({ onClose, onDone }: { onClose: () => void; onDone: (messa
         <input name="phone" type="tel" inputMode="tel" required maxLength={20} placeholder="09xxxxxxxxx" autoComplete="off" dir="ltr" className="input py-2" />
       </label>
       <NameFields />
-      <RoleField />
-      <CodeField name="code" label="کد ورود ثابت (۶ رقم)" required />
+      <RoleField value={role} onChange={setRole} />
+      <CodeField name="code" label={`کد ورود ثابت (${STAFF_CODE_RULE[role].label})`} required />
       <CodeField name="confirm" label="تکرار کد ورود" required />
       <div className="sm:col-span-2 lg:col-span-3">
         <div className="max-w-xs">
@@ -121,6 +124,8 @@ function AddStaffForm({ onClose, onDone }: { onClose: () => void; onDone: (messa
 
 function EditStaffForm({ row, onClose, onDone }: { row: StaffRow; onClose: () => void; onDone: (message: string) => void }) {
   const [state, onSubmit, pending] = useStaffAction(updateStaff);
+  const [role, setRole] = useState<StaffRole>(row.role === "SUPPORT" ? "SUPPORT" : "ADMIN");
+  const codeLabel = row.hasCode ? "کد ورود جدید در صورت تغییر" : "کد ورود ثابت";
   useEffect(() => {
     if (state?.ok) onDone(state.message);
   }, [state, onDone]);
@@ -129,8 +134,8 @@ function EditStaffForm({ row, onClose, onDone }: { row: StaffRow; onClose: () =>
     <form onSubmit={onSubmit} className="mt-3 grid gap-4 rounded-xl border border-line bg-canvas/60 p-4 sm:grid-cols-2 lg:grid-cols-3">
       <input type="hidden" name="id" value={row.id} />
       <NameFields first={row.firstName} last={row.lastName} />
-      <RoleField value={row.role} />
-      <CodeField name="code" label={row.hasCode ? "کد ورود جدید (خالی = بدون تغییر)" : "کد ورود ثابت (۶ رقم)"} required={!row.hasCode} />
+      <RoleField value={role} onChange={setRole} />
+      <CodeField name="code" label={`${codeLabel} (${STAFF_CODE_RULE[role].label})`} required={!row.hasCode} />
       <CodeField name="confirm" label="تکرار کد ورود جدید" required={!row.hasCode} />
       <CodeField name="myCode" label="کد ورود خودتان (برای تأیید)" required autoComplete="current-password" />
       <SubmitRow pending={pending} label="ذخیره" onCancel={onClose} state={state} />

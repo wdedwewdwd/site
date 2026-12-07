@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
-import { LoaderCircle, Phone } from "lucide-react";
+import { Eye, EyeOff, LoaderCircle, Phone } from "lucide-react";
 import { requestOtpAction, verifyOtpAction, type AuthState } from "@/app/actions/auth";
 import { LogoTile } from "@/components/brand/Logo";
 import { faDigits } from "@/lib/format";
-import { MIN_CODE_LENGTH, OTP_LENGTH } from "@/lib/validation";
+import { MIN_CODE_LENGTH, OTP_LENGTH, toEnDigits } from "@/lib/validation";
 
 const RESEND_SEC = 90;
 
@@ -102,6 +102,7 @@ function CodeStep(props: {
   resending: boolean;
 }) {
   const [digits, setDigits] = useState<string[]>(Array(OTP_LENGTH).fill(""));
+  const [showCode, setShowCode] = useState(false);
   const [left, setLeft] = useState(RESEND_SEC);
   const refs = useRef<(HTMLInputElement | null)[]>([]);
   const formRef = useRef<HTMLFormElement>(null);
@@ -120,10 +121,8 @@ function CodeStep(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code]);
 
-  const normalize = (v: string) => v.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/\D/g, "");
-
   const setAt = (i: number, value: string) => {
-    const clean = normalize(value);
+    const clean = toEnDigits(value).replace(/\D/g, "");
     if (clean.length > 1) {
       // Paste or SMS autofill of the whole code.
       const arr = clean.slice(0, OTP_LENGTH).split("");
@@ -136,24 +135,25 @@ function CodeStep(props: {
   };
 
   return (
-    <form ref={formRef} action={props.action} className="flex flex-col gap-5">
+    <form ref={formRef} action={props.action} onSubmit={() => setShowCode(false)} className="flex flex-col gap-5">
       <input type="hidden" name="phone" value={props.phone} />
       <input type="hidden" name="next" value={props.next} />
       <input type="hidden" name="code" value={code} />
       <div className="flex flex-col gap-1.5 text-center">
         <h1 className="text-lg font-black">تأیید هویت</h1>
         <p className="text-[13px] text-muted">
-          کد {faDigits(OTP_LENGTH)} رقمی ارسال شده به <b dir="ltr">{faDigits(props.phone)}</b> را وارد کنید.
+          کد ورود شماره <b dir="ltr">{faDigits(props.phone)}</b> را وارد کنید.
         </p>
         <button type="button" onClick={props.onEdit} className="text-xs font-bold text-brand hover:underline">ویرایش شماره</button>
       </div>
 
-      <fieldset className="mx-auto grid w-full max-w-[336px] grid-cols-6 gap-1.5 sm:gap-2" dir="ltr">
+      <fieldset id="login-code-digits" className="mx-auto grid w-full max-w-[336px] grid-cols-6 gap-1.5 sm:gap-2" dir="ltr">
         <legend className="sr-only">کد تأیید</legend>
         {digits.map((d, i) => (
           <input
             key={i}
             ref={(el) => { refs.current[i] = el; }}
+            type={showCode && !props.pending ? "text" : "password"}
             value={d ? faDigits(d) : ""}
             onChange={(e) => setAt(i, e.target.value)}
             onKeyDown={(e) => {
@@ -170,9 +170,19 @@ function CodeStep(props: {
       </fieldset>
       {props.error && <p className="field-error text-center" role="alert">{props.error}</p>}
 
-      <p className="text-center text-xs text-muted">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <button
+          type="button"
+          aria-controls="login-code-digits"
+          disabled={props.pending}
+          onClick={() => setShowCode((visible) => !visible)}
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line px-2.5 font-bold text-ink transition-colors hover:bg-canvas disabled:opacity-60"
+        >
+          {showCode ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+          {showCode ? "پنهان کردن کد" : "نمایش کد"}
+        </button>
         {left > 0 ? (
-          <>ارسال مجدد کد ({faDigits(`${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`)})</>
+          <span className="text-muted">ارسال مجدد کد ({faDigits(`${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`)})</span>
         ) : (
           <button
             type="button"
@@ -180,23 +190,22 @@ function CodeStep(props: {
             onClick={() => {
               const fd = new FormData();
               fd.set("phone", props.phone);
-              props.resend(fd);
+              startTransition(() => props.resend(fd));
               setLeft(RESEND_SEC);
               setDigits(Array(OTP_LENGTH).fill(""));
+              setShowCode(false);
             }}
-            className="font-bold text-brand hover:underline"
+            className="min-h-11 font-bold text-brand hover:underline"
           >
             ارسال مجدد کد
           </button>
         )}
-      </p>
+      </div>
 
-      {/* Lights up once the full SMS code is typed. Staff codes (4–5 digits) can still be submitted
-          from the dimmed button, so the form looks the same for every number. */}
       <button
         type="submit"
         disabled={props.pending || code.length < MIN_CODE_LENGTH}
-        className={`btn-primary w-full ${code.length < OTP_LENGTH ? "bg-subtle hover:bg-subtle disabled:opacity-100" : ""}`}
+        className="btn-primary w-full"
       >
         {props.pending && <LoaderCircle className="size-4 animate-spin" />}
         تأیید

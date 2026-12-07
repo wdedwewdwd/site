@@ -31,7 +31,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           {me?.weakStaffCode && (
             <Link href="/admin/settings#password" className="mb-5 flex items-center gap-3 rounded-xl border border-brand/30 bg-brand-soft p-4 text-sm font-bold text-brand">
               <ShieldAlert className="size-5 shrink-0" aria-hidden />
-              <span className="flex-1">کد ورود شما کمتر از ۶ رقم است و حدس زدنش آسان‌تر است. برای امنیت پنل، همین حالا آن را به یک کد ۶ رقمی تغییر دهید.</span>
+              <span className="flex-1">کد ورود شما کوتاه‌تر از ۶ رقم است. برای امنیت بیشتر می‌توانید یک کد ۶ رقمی انتخاب کنید.</span>
               <span className="shrink-0 underline">تغییر کد</span>
             </Link>
           )}

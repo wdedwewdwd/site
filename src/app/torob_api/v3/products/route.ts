@@ -8,6 +8,25 @@ const MAX_BODY_BYTES = 64 * 1024;
 const responseHeaders = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" };
 const error = (message: string, status = 400) => Response.json({ error: message }, { status, headers: responseHeaders });
 
+// Let a browser confirm the address without exposing the catalog or implying Torob has synced it.
+export function GET() {
+  return new Response(`<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>نشانی API ترب | آریزون یدک</title>
+  </head>
+  <body style="margin:0;padding:24px;background:#f8f9fa;color:#1a1d20;font:16px/1.9 Tahoma,Arial,sans-serif">
+    <main style="box-sizing:border-box;max-width:560px;margin:12vh auto 0;padding:24px;background:white;border:1px solid #e9ecef;border-top:4px solid #d52222;border-radius:16px">
+      <h1 style="margin:0;font-size:1.3rem">نشانی API ترب آریزون یدک</h1>
+      <p>این نشانی برای ثبت در پنل فروشندگان ترب آماده است.</p>
+      <p style="margin-bottom:0">اطلاعات محصولات در پاسخ به درخواست امضاشده ترب ارسال می‌شود. نتیجه اولین همگام‌سازی را در پنل ترب بررسی کنید.</p>
+    </main>
+  </body>
+</html>`, { headers: { ...responseHeaders, "Content-Type": "text/html; charset=utf-8" } });
+}
+
 async function readJson(request: Request) {
   if (!request.body || Number(request.headers.get("content-length")) > MAX_BODY_BYTES) throw new Error("Invalid request size");
   const reader = request.body.getReader();

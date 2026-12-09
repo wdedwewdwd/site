@@ -1,5 +1,5 @@
 import { env } from "@/lib/env";
-import { validTorobToken } from "@/lib/torob-auth";
+import { torobTokenStatus } from "@/lib/torob-auth";
 import { listTorobProducts, torobRequestSchema } from "@/lib/torob-products";
 
 export const runtime = "nodejs";
@@ -7,6 +7,7 @@ export const runtime = "nodejs";
 const MAX_BODY_BYTES = 64 * 1024;
 const responseHeaders = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" };
 const error = (message: string, status = 400) => Response.json({ error: message }, { status, headers: responseHeaders });
+const lastAuthLog = new Map<string, number>();
 
 // Let a browser confirm the address without exposing the catalog or implying Torob has synced it.
 export function GET() {
@@ -52,7 +53,16 @@ async function readJson(request: Request) {
 
 export async function POST(request: Request) {
   const site = new URL(env.APP_URL);
-  if (!validTorobToken(request.headers, site.host)) return error("Valid Torob authentication is required", 401);
+  const auth = torobTokenStatus(request.headers, site.host);
+  if (auth !== "ok") {
+    // Keep a useful signal in production logs without logging headers or flooding the journal.
+    const now = Date.now();
+    if (now - (lastAuthLog.get(auth) ?? 0) >= 60_000) {
+      console.info(`[torob-api] auth=${auth}`);
+      lastAuthLog.set(auth, now);
+    }
+    return Response.json({ error: `Torob authentication failed: ${auth}` }, { status: 401, headers: responseHeaders });
+  }
   if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
     return error("Content-Type must be application/json");
   }

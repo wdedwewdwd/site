@@ -75,6 +75,8 @@ API مبلغ را به تومان می‌فرستد و فروشگاه همان �
 
 اعتبارسنجی با کلید عمومی ترب انجام می‌شود. دامنه API باید با دامنه `APP_URL` روی سرور یکسان باشد. [مستندات API ترب](https://github.com/torob/Torob-Sync/blob/main/product_api_v3.md) · [راهنمای اعتبارسنجی توکن](https://github.com/torob/Torob-Sync/blob/main/torob_api_token_guide.md)
 
+برای بررسی پاسخ ۴۰۱، کد علت در پاسخ API و با پیشوند `[torob-api]` در گزارش سرویس `arizon` درج می‌شود. همین کد و زمان درخواست برای پیگیری با پشتیبانی ترب کافی است.
+
 ## استقرار روی Railway (نسخه آزمایشی قدیمی)
 
 1. در Railway یک پروژه جدید بسازید، **Deploy from GitHub repo** را بزنید و این مخزن را انتخاب کنید.

@@ -4,7 +4,8 @@ import Image from "next/image";
 import { useState, useTransition } from "react";
 import { ImageOff, LoaderCircle } from "lucide-react";
 import { bulkUpdatePrices } from "@/app/actions/admin/products";
-import { discountPercent, faDigits, toman } from "@/lib/format";
+import { discountPercent, faDigits, formatAmount, fromRial, RIALS_PER_TOMAN, toRial } from "@/lib/format";
+import { PRODUCT_PRICE_MAX, PRODUCT_PRICE_MIN } from "@/lib/product-price";
 import { Modal } from "@/components/ui/Modal";
 import { toast } from "@/components/ui/Toaster";
 
@@ -14,18 +15,18 @@ export type PriceRow = { id: string; name: string; sku: string; image: string | 
 const MODES = {
   pctUp: { label: "افزایش درصدی", unit: "٪" },
   pctDown: { label: "کاهش درصدی", unit: "٪" },
-  amtUp: { label: "افزایش مبلغی", unit: "تومان" },
-  amtDown: { label: "کاهش مبلغی", unit: "تومان" },
-  same: { label: "یک قیمت برای همه", unit: "تومان" },
+  amtUp: { label: "افزایش مبلغی", unit: "ریال" },
+  amtDown: { label: "کاهش مبلغی", unit: "ریال" },
+  same: { label: "یک قیمت برای همه", unit: "ریال" },
 } as const;
 type Mode = keyof typeof MODES;
 
-const MIN = 1000;
-const MAX = 9_999_999_999;
+const MIN = toRial(PRODUCT_PRICE_MIN);
+const MAX = toRial(PRODUCT_PRICE_MAX);
 
 const enDigits = (v: string) =>
   v.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
-/** A toman amount as typed (Persian or Latin digits, with or without separators); NaN when it is not a whole number. */
+/** A rial amount as typed (Persian or Latin digits, with or without separators); NaN when it is not a whole number. */
 const parseAmount = (v: string) => {
   const s = enDigits(v).replace(/[,٬،\s]/g, "");
   return /^\d{1,13}$/.test(s) ? Number(s) : NaN;
@@ -43,10 +44,11 @@ type Next = { price: number; compareAt: number | null; error: string | null };
 
 function check(price: number, compareAt: number | null): string | null {
   if (!Number.isFinite(price)) return "قیمت را درست وارد کنید";
-  if (price < MIN) return "قیمت باید حداقل ۱,۰۰۰ تومان باشد";
+  if (price < MIN) return "قیمت باید حداقل ۱۰٬۰۰۰ ریال باشد";
   if (price > MAX || (compareAt !== null && compareAt > MAX)) return "قیمت خیلی بزرگ است";
   if (compareAt !== null && !Number.isFinite(compareAt)) return "قیمت قبل از تخفیف را درست وارد کنید";
-  if (compareAt !== null && compareAt <= price) return `قیمت باید کمتر از قیمت قبل از تخفیف (${toman(compareAt)}) باشد`;
+  if (price % RIALS_PER_TOMAN !== 0 || (compareAt !== null && compareAt % RIALS_PER_TOMAN !== 0)) return "قیمت ریالی باید مضرب ۱۰ باشد";
+  if (compareAt !== null && compareAt <= price) return `قیمت باید کمتر از قیمت قبل از تخفیف (${formatAmount(compareAt)}) باشد`;
   return null;
 }
 
@@ -56,13 +58,14 @@ function check(price: number, compareAt: number | null): string | null {
  * the discount moves by the same percentage or amount (with one price for all it stays, and must remain higher).
  * Nothing is saved until «ذخیره», and then all of it at once, or none if a price changed elsewhere meanwhile.
  */
-export function BulkPriceDialog({ rows, onClose, onSaved }: { rows: PriceRow[]; onClose: () => void; onSaved: () => void }) {
+export function BulkPriceDialog({ rows: storedRows, onClose, onSaved }: { rows: PriceRow[]; onClose: () => void; onSaved: () => void }) {
+  const rows = storedRows.map((row) => ({ ...row, price: toRial(row.price), compareAtPrice: row.compareAtPrice === null ? null : toRial(row.compareAtPrice) }));
   const [uniform, setUniform] = useState(false);
   const [mode, setMode] = useState<Mode>("pctUp");
   const [amount, setAmount] = useState("");
   const [round, setRound] = useState(true);
   const [drafts, setDrafts] = useState<Record<string, { price: string; compareAt: string }>>(() =>
-    Object.fromEntries(rows.map((r) => [r.id, { price: toman(r.price), compareAt: r.compareAtPrice ? toman(r.compareAtPrice) : "" }])),
+    Object.fromEntries(rows.map((r) => [r.id, { price: formatAmount(r.price), compareAt: r.compareAtPrice ? formatAmount(r.compareAtPrice) : "" }])),
   );
   const [pending, start] = useTransition();
 
@@ -79,11 +82,11 @@ export function BulkPriceDialog({ rows, onClose, onSaved }: { rows: PriceRow[]; 
         : mode === "pctUp" && value > 1000
           ? "افزایش خیلی زیاد است"
           : mode === "same" && value < MIN
-            ? "قیمت باید حداقل ۱,۰۰۰ تومان باشد"
+            ? "قیمت باید حداقل ۱۰٬۰۰۰ ریال باشد"
             : null;
   const uniformReady = uniform && !!amount.trim() && !valueError;
 
-  const roundTo = (x: number) => (pct && round ? Math.round(x / 1000) * 1000 : Math.round(x));
+  const roundTo = (x: number) => (round ? Math.round(x / 10_000) * 10_000 : toRial(Math.round(fromRial(x))));
   const nextOf = (r: PriceRow): Next | null => {
     if (uniform) {
       if (!uniformReady) return null;
@@ -108,7 +111,7 @@ export function BulkPriceDialog({ rows, onClose, onSaved }: { rows: PriceRow[]; 
   const save = () =>
     start(async () => {
       const res = await bulkUpdatePrices(
-        changed.map(({ row, next }) => ({ id: row.id, price: next!.price, compareAtPrice: next!.compareAt, fromPrice: row.price, fromCompareAt: row.compareAtPrice })),
+        changed.map(({ row, next }) => ({ id: row.id, price: fromRial(next!.price), compareAtPrice: next!.compareAt === null ? null : fromRial(next!.compareAt), fromPrice: fromRial(row.price), fromCompareAt: row.compareAtPrice === null ? null : fromRial(row.compareAtPrice) })),
       );
       toast(res.message, res.ok ? "success" : "error");
       if (res.ok) onSaved();
@@ -118,7 +121,7 @@ export function BulkPriceDialog({ rows, onClose, onSaved }: { rows: PriceRow[]; 
   // Show what was typed as a tidy amount once the field is left.
   const tidy = (id: string, key: "price" | "compareAt") => {
     const n = parseAmount(drafts[id][key]);
-    if (Number.isFinite(n) && n > 0) setDraft(id, key, toman(n));
+    if (Number.isFinite(n) && n > 0) setDraft(id, key, formatAmount(n));
   };
 
   return (
@@ -168,7 +171,7 @@ export function BulkPriceDialog({ rows, onClose, onSaved }: { rows: PriceRow[]; 
               {pct && (
                 <label className="flex w-fit cursor-pointer items-center gap-2 text-xs font-bold">
                   <input type="checkbox" checked={round} onChange={(e) => setRound(e.target.checked)} className="size-4 accent-brand" />
-                  گرد کردن قیمت‌های جدید به هزار تومان
+                  گرد کردن قیمت‌های جدید به ده هزار ریال
                 </label>
               )}
               {rows.some((r) => r.compareAtPrice !== null) && (
@@ -206,19 +209,19 @@ export function BulkPriceDialog({ rows, onClose, onSaved }: { rows: PriceRow[]; 
                   <div className="grid grid-cols-2 gap-2 rounded-xl bg-canvas p-3 text-[13px]">
                     <span className="flex flex-col gap-0.5">
                       <span className="text-[11px] text-muted">قیمت فعلی</span>
-                      <span className="font-bold">{toman(row.price)} تومان</span>
-                      {row.compareAtPrice !== null && <s className="text-[11px] text-subtle">{toman(row.compareAtPrice)}</s>}
+                      <span className="font-bold">{formatAmount(row.price)} ریال</span>
+                      {row.compareAtPrice !== null && <s className="text-[11px] text-subtle">{formatAmount(row.compareAtPrice)}</s>}
                     </span>
                     <span className="flex flex-col gap-0.5">
                       <span className="text-[11px] text-muted">قیمت جدید</span>
                       {next ? (
                         <>
                           <span className={`font-black ${next.error ? "text-brand" : ""}`}>
-                            {Number.isFinite(next.price) && next.price > 0 ? `${toman(next.price)} تومان` : "—"}
+                            {Number.isFinite(next.price) && next.price > 0 ? `${formatAmount(next.price)} ریال` : "—"}
                             {diff !== 0 && <span className={`mr-1.5 text-[11px] font-bold ${diff > 0 ? "text-success" : "text-brand"}`}>{change(diff)}</span>}
                           </span>
                           {next.compareAt !== null && Number.isFinite(next.compareAt) && next.compareAt > 0 && (
-                            <s className="text-[11px] text-subtle">{toman(next.compareAt)}</s>
+                            <s className="text-[11px] text-subtle">{formatAmount(next.compareAt)}</s>
                           )}
                         </>
                       ) : (
@@ -240,7 +243,7 @@ export function BulkPriceDialog({ rows, onClose, onSaved }: { rows: PriceRow[]; 
                           aria-label={`قیمت ${row.name}`}
                           className="input py-2.5 pl-16 text-right font-bold"
                         />
-                        <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-xs text-muted">تومان</span>
+                        <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-xs text-muted">ریال</span>
                       </span>
                     </label>
                     {row.compareAtPrice !== null && (
@@ -257,13 +260,13 @@ export function BulkPriceDialog({ rows, onClose, onSaved }: { rows: PriceRow[]; 
                             aria-label={`قیمت قبل از تخفیف ${row.name}`}
                             className="input py-2.5 pl-16 text-right font-bold"
                           />
-                          <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-xs text-muted">تومان</span>
+                          <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-xs text-muted">ریال</span>
                         </span>
                       </label>
                     )}
                     {next && !next.error && next.price !== row.price && (
                       <span className="-mt-1 text-[11px] text-muted">
-                        قبلاً {toman(row.price)} تومان
+                        قبلاً {formatAmount(row.price)} ریال
                         <span className={`mr-1.5 font-bold ${diff > 0 ? "text-success" : "text-brand"}`}>({change(diff)})</span>
                       </span>
                     )}

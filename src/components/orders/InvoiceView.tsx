@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import { LogoMark } from "@/components/brand/Logo";
-import { faDigits, toman } from "@/lib/format";
+import { faDigits, rial } from "@/lib/format";
 import type { Invoice, InvoiceLine, InvoiceTone } from "@/lib/invoice";
 
 const TONES: Record<InvoiceTone, string> = {
@@ -97,8 +97,8 @@ export function InvoiceView({ invoice: inv }: { invoice: Invoice }) {
               <th className="px-3 py-3 text-right font-extrabold">شرح کالا</th>
               <th className="px-3 py-3 text-center font-extrabold">کد کالا</th>
               <th className="px-3 py-3 text-center font-extrabold">تعداد</th>
-              <th className="px-3 py-3 text-center font-extrabold">مبلغ واحد (تومان)</th>
-              <th className="px-3 py-3 text-center font-extrabold">مبلغ کل (تومان)</th>
+              <th className="px-3 py-3 text-center font-extrabold">مبلغ واحد (ریال)</th>
+              <th className="px-3 py-3 text-center font-extrabold">مبلغ کل (ریال)</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
@@ -108,8 +108,8 @@ export function InvoiceView({ invoice: inv }: { invoice: Invoice }) {
                 <td className="px-3 py-3 leading-6">{item.name}</td>
                 <td className="px-3 py-3 text-center" dir="ltr">{item.sku}</td>
                 <td className="px-3 py-3 text-center">{faDigits(item.quantity)}</td>
-                <td className="whitespace-nowrap px-3 py-3 text-center">{toman(item.unitPrice)}</td>
-                <td className="whitespace-nowrap px-3 py-3 text-center font-extrabold">{toman(item.total)}</td>
+                <td className="whitespace-nowrap px-3 py-3 text-center">{rial(item.unitPrice)}</td>
+                <td className="whitespace-nowrap px-3 py-3 text-center font-extrabold">{rial(item.total)}</td>
               </tr>
             ))}
           </tbody>
@@ -127,10 +127,10 @@ export function InvoiceView({ invoice: inv }: { invoice: Invoice }) {
                 کد کالا: <span dir="ltr">{item.sku}</span>
               </span>
               <span>
-                {faDigits(item.quantity)} × {toman(item.unitPrice)}
+                {faDigits(item.quantity)} × {rial(item.unitPrice)}
               </span>
             </span>
-            <span className="self-end text-sm font-black">{toman(item.total)} تومان</span>
+            <span className="self-end text-sm font-black">{rial(item.total)} ریال</span>
           </li>
         ))}
       </ul>

@@ -9,7 +9,8 @@ import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/auth/session";
 import { audit } from "@/lib/audit";
 import { productListQuery } from "@/lib/admin-products";
-import { faDigits } from "@/lib/format";
+import { faDigits, fromRial, RIALS_PER_TOMAN, toRial } from "@/lib/format";
+import { PRODUCT_PRICE_MAX, PRODUCT_PRICE_MIN } from "@/lib/product-price";
 import { saveProductImage, UPLOAD_DIR } from "@/lib/uploads";
 import { uniqueSlug } from "@/lib/slug";
 import { IN_STOCK } from "@/lib/shop";
@@ -17,12 +18,16 @@ import { idSchema, text, toEnDigits } from "@/lib/validation";
 
 export type ProductFormState = { ok: boolean; error?: string; errors?: Record<string, string> } | null;
 
-const money = (label: string) =>
+const rialPrice = (label: string) =>
   z
     .string()
     .transform((v) => toEnDigits(v).replace(/[,٬\s]/g, ""))
-    .pipe(z.string().regex(/^\d{1,10}$/, `${label} معتبر نیست`))
-    .transform(Number);
+    .pipe(z.string().regex(/^\d{1,11}$/, `${label} معتبر نیست`))
+    .transform(Number)
+    .pipe(z.number().min(toRial(PRODUCT_PRICE_MIN), "قیمت باید حداقل ۱۰٬۰۰۰ ریال باشد")
+      .max(toRial(PRODUCT_PRICE_MAX), "قیمت خیلی بزرگ است")
+      .multipleOf(RIALS_PER_TOMAN, "قیمت ریالی باید مضرب ۱۰ باشد"))
+    .transform(fromRial);
 
 // Missing counts as empty: e.g. the sale price field is not rendered while the discount switch is off.
 const optionalMoney = (label: string) =>
@@ -45,9 +50,9 @@ const productSchema = z
     categoryId: idSchema,
     brandId: z.union([z.literal(""), idSchema]),
     // What the owner types: the normal price, and optionally a discounted price.
-    basePrice: money("قیمت اصلی").pipe(z.number().min(1000, "قیمت باید حداقل ۱۰۰۰ تومان باشد")),
+    basePriceRial: rialPrice("قیمت اصلی"),
     hasDiscount: z.string().optional(),
-    salePrice: optionalMoney("قیمت بعد از تخفیف"),
+    salePriceRial: rialPrice("قیمت بعد از تخفیف").optional(),
     // «موجود» / «ناموجود» only; see IN_STOCK.
     available: z.enum(["1", "0"], { error: "موجود یا ناموجود بودن را انتخاب کنید" }),
     warranty: z.union([z.literal(""), text(80)]),
@@ -60,9 +65,11 @@ const productSchema = z
   })
   .superRefine((d, ctx) => {
     if (d.hasDiscount !== "on") return;
-    if (d.salePrice === null) ctx.addIssue({ code: "custom", path: ["salePrice"], message: "قیمت بعد از تخفیف یا درصد تخفیف را وارد کنید" });
-    else if (d.salePrice < 1000) ctx.addIssue({ code: "custom", path: ["salePrice"], message: "قیمت بعد از تخفیف باید حداقل ۱۰۰۰ تومان باشد" });
-    else if (d.salePrice >= d.basePrice) ctx.addIssue({ code: "custom", path: ["salePrice"], message: "قیمت بعد از تخفیف باید کمتر از قیمت اصلی باشد" });
+    if (d.salePriceRial === undefined) ctx.addIssue({ code: "custom", path: ["salePriceRial"], message: "قیمت بعد از تخفیف یا درصد تخفیف را وارد کنید" });
+    else if (d.salePriceRial >= d.basePriceRial) ctx.addIssue({ code: "custom", path: ["salePriceRial"], message: "قیمت بعد از تخفیف باید کمتر از قیمت اصلی باشد" });
+  })
+  .transform(({ basePriceRial, salePriceRial, ...data }) => {
+    return { ...data, basePrice: basePriceRial, salePrice: salePriceRial ?? null };
   });
 
 function parseSpecs(raw: string) {
@@ -80,6 +87,7 @@ export async function saveProduct(_: ProductFormState, formData: FormData): Prom
   if (id && !idSchema.safeParse(id).success) return { ok: false, error: "شناسه نامعتبر" };
 
   const raw = Object.fromEntries([...formData.entries()].filter(([, v]) => typeof v === "string"));
+  if (raw.hasDiscount !== "on" || !String(raw.salePriceRial ?? "").trim()) delete raw.salePriceRial;
   const parsed = productSchema.safeParse(raw);
   if (!parsed.success) {
     const errors: Record<string, string> = {};
@@ -179,21 +187,22 @@ export async function setHideOutOfStock(on: boolean): Promise<ProductActionResul
 
 export type ProductActionResult = { ok: boolean; message: string };
 
-const quickSchema = z.object({ id: idSchema, field: z.literal("price"), value: money("قیمت").pipe(z.number().min(1000, "قیمت باید حداقل ۱۰۰۰ تومان باشد")) });
+const quickSchema = z.object({ id: idSchema, field: z.literal("price"), valueRial: rialPrice("قیمت") });
 
 /** Inline edit of the selling price from the product list. */
-export async function quickUpdateProduct(input: { id: string; field: "price"; value: string }): Promise<ProductActionResult> {
+export async function quickUpdateProduct(input: { id: string; field: "price"; valueRial: string }): Promise<ProductActionResult> {
   const admin = await requireStaff(["ADMIN"]);
   const parsed = quickSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "مقدار معتبر نیست." };
   const d = parsed.data;
+  const price = d.valueRial;
   const p = await db.product.findUnique({ where: { id: d.id }, select: { sku: true, price: true, compareAtPrice: true } });
   if (!p) return { ok: false, message: "محصول یافت نشد." };
-  if (p.compareAtPrice !== null && d.value >= p.compareAtPrice) {
+  if (p.compareAtPrice !== null && price >= p.compareAtPrice) {
     return { ok: false, message: "قیمت فروش باید کمتر از قیمت اصلی (خط‌خورده) باشد؛ برای تغییر تخفیف، محصول را باز کنید." };
   }
-  await db.product.update({ where: { id: d.id }, data: { price: d.value } });
-  await audit(admin.id, "product.price", "Product", d.id, { sku: p.sku, from: p.price, to: d.value });
+  await db.product.update({ where: { id: d.id }, data: { price } });
+  await audit(admin.id, "product.price", "Product", d.id, { sku: p.sku, from: p.price, to: price });
   revalidatePath("/", "layout");
   return { ok: true, message: "قیمت ذخیره شد." };
 }
@@ -212,7 +221,7 @@ export async function setProductAvailability(id: string, available: boolean): Pr
   return { ok: true, message: available ? `«${p.name}» موجود شد.` : `«${p.name}» ناموجود شد.` };
 }
 
-const priceValue = z.number().int().min(1000, "قیمت باید حداقل ۱۰۰۰ تومان باشد").max(9_999_999_999, "قیمت خیلی بزرگ است");
+const priceValue = z.number().int().min(PRODUCT_PRICE_MIN, "قیمت باید حداقل ۱۰٬۰۰۰ ریال باشد").max(PRODUCT_PRICE_MAX, "قیمت خیلی بزرگ است");
 const bulkPriceSchema = z
   .array(
     z

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ContentPage } from "@/components/ui/ContentPage";
-import { toman } from "@/lib/format";
+import { rial } from "@/lib/format";
 import { getShippingConfig } from "@/lib/settings";
 
 export const metadata: Metadata = { title: "رویه ارسال سفارش" };
@@ -20,7 +20,7 @@ export default async function ShippingPage() {
               ? "پس‌کرایه (هزینه هنگام تحویل پرداخت می‌شود)"
               : s.pricing === "free"
                 ? "رایگان"
-                : `هزینه ${toman(s.price)} تومان${s.freeOver !== null ? `؛ رایگان برای خریدهای بالای ${toman(s.freeOver)} تومان` : ""}`}
+                : `هزینه ${rial(s.price)} ریال${s.freeOver !== null ? `؛ رایگان برای خریدهای بالای ${rial(s.freeOver)} ریال` : ""}`}
             {s.tehranOnly && "؛ فقط داخل استان تهران"}
           </li>
         ))}

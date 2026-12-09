@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/auth/session";
 import { expireStaleOrders, housekeeping } from "@/lib/orders";
 import { NEEDS_ACTION } from "@/lib/order-flow";
-import { faDateTime, faDigits, toman } from "@/lib/format";
+import { faDateTime, faDigits, rial, toRial } from "@/lib/format";
 import { jFull, tehranParts, tehranToday } from "@/lib/jalali";
 import { PRESETS, parseReportParams, salesReport } from "@/lib/reports";
 import { visitorsToday } from "@/lib/analytics";
@@ -63,12 +63,12 @@ export default async function AdminDashboard({ searchParams }: PageProps<"/admin
 
       <ReportShell from={from} to={to} today={today} granularity={granularity} preset={preset} presets={PRESETS}>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatTile label="مبلغ کل فروش" value={compactNumber(totals.revenue)} unit="تومان" current={totals.revenue} previous={previous.revenue} />
+          <StatTile label="مبلغ کل فروش" value={compactNumber(toRial(totals.revenue))} unit="ریال" current={totals.revenue} previous={previous.revenue} />
           <StatTile label="تعداد سفارش" value={num(totals.orders)} current={totals.orders} previous={previous.orders} />
-          <StatTile label="میانگین هر سفارش" value={compactNumber(totals.avg)} unit="تومان" current={totals.avg} previous={previous.avg} />
+          <StatTile label="میانگین هر سفارش" value={compactNumber(toRial(totals.avg))} unit="ریال" current={totals.avg} previous={previous.avg} />
           <StatTile label="قطعه فروخته‌شده" value={num(totals.items)} unit="عدد" current={totals.items} previous={previous.items} />
-          <StatTile label="تخفیف داده‌شده (کد تخفیف)" value={compactNumber(totals.discount)} unit="تومان" />
-          <StatTile label="هزینه ارسال دریافتی" value={compactNumber(totals.shipping)} unit="تومان" />
+          <StatTile label="تخفیف داده‌شده (کد تخفیف)" value={compactNumber(toRial(totals.discount))} unit="ریال" />
+          <StatTile label="هزینه ارسال دریافتی" value={compactNumber(toRial(totals.shipping))} unit="ریال" />
           <StatTile label="مشتری جدید" value={num(totals.newCustomers)} unit="نفر" />
           <StatTile
             label="لغو یا مرجوع"
@@ -93,7 +93,7 @@ export default async function AdminDashboard({ searchParams }: PageProps<"/admin
                       <th className="py-2 text-right font-bold">#</th>
                       <th className="py-2 text-right font-bold">قطعه</th>
                       <th className="py-2 text-right font-bold">تعداد</th>
-                      <th className="py-2 text-right font-bold">مبلغ (تومان)</th>
+                      <th className="py-2 text-right font-bold">مبلغ (ریال)</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line" style={{ fontVariantNumeric: "tabular-nums" }}>
@@ -104,7 +104,7 @@ export default async function AdminDashboard({ searchParams }: PageProps<"/admin
                           {p.id.startsWith("deleted:") ? p.name : <Link href={`/admin/products/${p.id}`} className="hover:text-brand">{p.name}</Link>}
                         </td>
                         <td className="py-2.5">{num(p.quantity)}</td>
-                        <td className="py-2.5 font-bold">{toman(p.revenue)}</td>
+                        <td className="py-2.5 font-bold">{rial(p.revenue)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -115,7 +115,7 @@ export default async function AdminDashboard({ searchParams }: PageProps<"/admin
           <HourPanel
             title="زمان خرید مشتریان (به وقت تهران)"
             unit="سفارش"
-            hours={report.hours.map((h) => ({ hour: h.hour, value: h.orders, details: [{ label: "مبلغ", value: `${num(h.revenue)} تومان` }] }))}
+            hours={report.hours.map((h) => ({ hour: h.hour, value: h.orders, details: [{ label: "مبلغ", value: `${rial(h.revenue)} ریال` }] }))}
             weekdays={report.weekdays.map((d) => ({ index: d.index, value: d.orders }))}
           />
         </div>
@@ -123,15 +123,15 @@ export default async function AdminDashboard({ searchParams }: PageProps<"/admin
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
           <BarList
             title="روش پرداخت"
-            rows={report.payment.map((p) => ({ key: p.key, label: p.key === "ONLINE" ? "درگاه آنلاین" : "پرداخت در محل", value: p.revenue, secondary: `${num(p.orders)} سفارش` }))}
+            rows={report.payment.map((p) => ({ key: p.key, label: p.key === "ONLINE" ? "درگاه آنلاین" : "پرداخت در محل", value: toRial(p.revenue), secondary: `${num(p.orders)} سفارش` }))}
           />
           <BarList
             title="روش ارسال"
-            rows={report.shipping.map((s) => ({ key: s.key, label: shippingConfig.methods[s.key].title, value: s.revenue, secondary: `${num(s.orders)} سفارش` }))}
+            rows={report.shipping.map((s) => ({ key: s.key, label: shippingConfig.methods[s.key].title, value: toRial(s.revenue), secondary: `${num(s.orders)} سفارش` }))}
           />
           <BarList
             title="استان‌های پرخرید"
-            rows={report.provinces.map((p) => ({ key: p.key, label: p.key, value: p.revenue, secondary: `${num(p.orders)} سفارش` }))}
+            rows={report.provinces.map((p) => ({ key: p.key, label: p.key, value: toRial(p.revenue), secondary: `${num(p.orders)} سفارش` }))}
           />
         </div>
 
@@ -144,7 +144,7 @@ export default async function AdminDashboard({ searchParams }: PageProps<"/admin
                   <Link href={`/admin/orders?status=${s.status}`} className="flex items-center gap-2 rounded-xl border border-line px-3 py-2 text-xs hover:bg-canvas">
                     <StatusBadge status={s.status} />
                     <b>{num(s.orders)}</b>
-                    <span className="text-muted">({compactNumber(s.total)} تومان)</span>
+                    <span className="text-muted">({compactNumber(toRial(s.total))} ریال)</span>
                   </Link>
                 </li>
               ))}
@@ -201,7 +201,7 @@ export default async function AdminDashboard({ searchParams }: PageProps<"/admin
                   <tr key={o.id} className="hover:bg-canvas">
                     <td className="px-5 py-3 font-black"><Link href={`/admin/orders/${o.number}`} className="hover:text-brand">#{faDigits(o.number)}</Link></td>
                     <td className="px-5 py-3">{[o.user.firstName, o.user.lastName].filter(Boolean).join(" ") || faDigits(o.user.phone)}</td>
-                    <td className="px-5 py-3 font-bold">{toman(o.total)} تومان</td>
+                    <td className="px-5 py-3 font-bold">{rial(o.total)} ریال</td>
                     <td className="px-5 py-3"><StatusBadge status={o.status} /></td>
                     <td className="px-5 py-3 text-muted">{faDateTime(o.createdAt)}</td>
                   </tr>

@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { BadgePercent } from "lucide-react";
-import { discountPercent, faDigits, toman } from "@/lib/format";
+import { discountPercent, faDigits, formatAmount, RIALS_PER_TOMAN, toRial } from "@/lib/format";
 
 const FA = "۰۱۲۳۴۵۶۷۸۹";
 const AR = "٠١٢٣٤٥٦٧٨٩";
@@ -12,7 +12,7 @@ function num(v: string) {
   return /^\d+$/.test(en) ? Number(en) : 0;
 }
 /** Discounted prices are rounded to whole thousands, like shop prices usually are. */
-const roundSale = (v: number) => (v >= 10_000 ? Math.round(v / 1000) * 1000 : Math.round(v));
+const roundSale = (v: number) => (v >= 100_000 ? Math.round(v / 10_000) * 10_000 : toRial(Math.round(v / RIALS_PER_TOMAN)));
 
 type Props = { price?: number; compareAtPrice?: number | null; errors: Record<string, string | undefined> };
 
@@ -23,9 +23,9 @@ type Props = { price?: number; compareAtPrice?: number | null; errors: Record<st
 export function ProductPriceFields({ price, compareAtPrice, errors }: Props) {
   const id = useId();
   const hadDiscount = !!price && !!compareAtPrice && compareAtPrice > price;
-  const [base, setBase] = useState(String(hadDiscount ? compareAtPrice : (price ?? "")));
+  const [base, setBase] = useState(price === undefined ? "" : String(toRial(hadDiscount ? compareAtPrice : price)));
   const [on, setOn] = useState(hadDiscount);
-  const [sale, setSale] = useState(hadDiscount ? String(price) : "");
+  const [sale, setSale] = useState(hadDiscount ? String(toRial(price)) : "");
   const [pct, setPct] = useState(hadDiscount ? String(discountPercent(price!, compareAtPrice)) : "");
 
   const saleFromPct = (b: number, p: number) => (b > 0 && p > 0 && p < 100 ? String(roundSale(b * (1 - p / 100))) : "");
@@ -59,9 +59,9 @@ export function ProductPriceFields({ price, compareAtPrice, errors }: Props) {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <label htmlFor={`${id}-base`} className="label">قیمت اصلی (تومان) *</label>
-        <input id={`${id}-base`} name="basePrice" value={base} onChange={(e) => changeBase(e.target.value)} inputMode="numeric" dir="ltr" placeholder="430000" required className={input(errors.basePrice)} />
-        {errors.basePrice ? <p className="field-error" role="alert">{errors.basePrice}</p> : <p className="mt-1.5 text-xs text-muted">قیمت کالا بدون تخفیف؛ با یا بدون ویرگول.</p>}
+        <label htmlFor={`${id}-base`} className="label">قیمت اصلی (ریال) *</label>
+        <input id={`${id}-base`} name="basePriceRial" value={base} onChange={(e) => changeBase(e.target.value)} inputMode="numeric" dir="ltr" placeholder="4300000" required className={input(errors.basePriceRial)} />
+        {errors.basePriceRial ? <p className="field-error" role="alert">{errors.basePriceRial}</p> : <p className="mt-1.5 text-xs text-muted">قیمت کالا بدون تخفیف؛ با یا بدون ویرگول.</p>}
       </div>
 
       <div className={`rounded-2xl border p-4 transition-colors ${on ? "border-brand/30 bg-brand-soft/40" : "border-line bg-canvas/60"}`}>
@@ -84,27 +84,27 @@ export function ProductPriceFields({ price, compareAtPrice, errors }: Props) {
                 </div>
               </div>
               <div>
-                <label htmlFor={`${id}-sale`} className="mb-1 block text-xs font-bold">قیمت بعد از تخفیف (تومان)</label>
-                <input id={`${id}-sale`} name="salePrice" value={sale} onChange={(e) => changeSale(e.target.value)} inputMode="numeric" dir="ltr" placeholder="390000" className={`${input(errors.salePrice)} py-2`} />
+                <label htmlFor={`${id}-sale`} className="mb-1 block text-xs font-bold">قیمت بعد از تخفیف (ریال)</label>
+                <input id={`${id}-sale`} name="salePriceRial" value={sale} onChange={(e) => changeSale(e.target.value)} inputMode="numeric" dir="ltr" placeholder="3900000" className={`${input(errors.salePriceRial)} py-2`} />
               </div>
             </div>
-            {errors.salePrice && <p className="field-error -mt-1" role="alert">{errors.salePrice}</p>}
-            <p className="text-[11px] leading-5 text-muted">درصد را بزنید تا قیمت خودکار حساب شود (گرد به هزار تومان)، یا قیمت نهایی را مستقیم بنویسید.</p>
+            {errors.salePriceRial && <p className="field-error -mt-1" role="alert">{errors.salePriceRial}</p>}
+            <p className="text-[11px] leading-5 text-muted">درصد را بزنید تا قیمت خودکار حساب شود (گرد به ده هزار ریال)، یا قیمت نهایی را مستقیم بنویسید.</p>
 
             {valid && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white p-3">
                 <span className="text-[11px] font-bold text-muted">در فروشگاه:</span>
                 <span className="flex items-center gap-2">
                   <span className="rounded-md bg-brand px-1.5 py-0.5 text-[11px] font-black text-white">{faDigits(discountPercent(s, b))}٪</span>
-                  <s className="text-xs text-subtle">{toman(b)}</s>
-                  <span className="text-sm font-black">{toman(s)}</span>
-                  <span className="text-[11px] text-muted">تومان</span>
+                  <s className="text-xs text-subtle">{formatAmount(b)}</s>
+                  <span className="text-sm font-black">{formatAmount(s)}</span>
+                  <span className="text-[11px] text-muted">ریال</span>
                 </span>
               </div>
             )}
           </div>
         ) : (
-          <p className="mt-2 text-xs text-muted">{b > 0 ? `بدون تخفیف؛ مشتری ${toman(b)} تومان می‌پردازد.` : "برای نمایش خط‌خورده و درصد تخفیف، روشنش کنید."}</p>
+          <p className="mt-2 text-xs text-muted">{b > 0 ? `بدون تخفیف؛ مشتری ${formatAmount(b)} ریال می‌پردازد.` : "برای نمایش خط‌خورده و درصد تخفیف، روشنش کنید."}</p>
         )}
       </div>
     </div>

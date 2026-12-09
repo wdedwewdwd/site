@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { CreditCard, Headset, LoaderCircle, ShieldCheck } from "lucide-react";
 import { placeOrder } from "@/app/actions/checkout";
 import { RadioCard } from "./RadioCard";
-import { toman } from "@/lib/format";
+import { rial } from "@/lib/format";
 import type { ShippingMethod } from "@/generated/prisma/client";
 
 type Props = { addressId: string; shipping: ShippingMethod; total: number; onlineEnabled: boolean; summary: React.ReactNode };
@@ -49,7 +49,7 @@ export function PaymentStep({ addressId, shipping, total, onlineEnabled, summary
         {error && <p className="rounded-lg bg-brand-soft p-3 text-xs font-bold text-brand" role="alert">{error}</p>}
         <button type="button" onClick={submit} disabled={pending || !onlineEnabled} className="btn-primary w-full py-3.5 text-base disabled:opacity-60">
           {pending && <LoaderCircle className="size-4 animate-spin" />}
-          {`پرداخت ${toman(total)} تومان و ثبت سفارش`}
+          {`پرداخت ${rial(total)} ریال و ثبت سفارش`}
         </button>
       </aside>
     </div>

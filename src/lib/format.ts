@@ -1,9 +1,15 @@
 const nf = new Intl.NumberFormat("fa-IR");
 
 /** 320000 → "۳۲۰,۰۰۰" (matches the design's grouping). */
-export function toman(value: number) {
+export function formatAmount(value: number) {
   return nf.format(value).replace(/٬/g, ",");
 }
+
+export const toman = formatAmount;
+export const RIALS_PER_TOMAN = 10;
+export const toRial = (valueToman: number) => valueToman * RIALS_PER_TOMAN;
+export const fromRial = (valueRial: number) => valueRial / RIALS_PER_TOMAN;
+export const rial = (valueToman: number) => formatAmount(toRial(valueToman));
 
 /** Converts ASCII digits in any string/number to Persian digits. */
 export function faDigits(value: string | number) {

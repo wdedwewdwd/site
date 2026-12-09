@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Star } from "lucide-react";
 import type { ProductCardData } from "@/lib/catalog";
-import { discountPercent, faDigits, rating, toman } from "@/lib/format";
+import { discountPercent, faDigits, rating, rial } from "@/lib/format";
 import { AddToCartButton } from "./AddToCartButton";
 import { WishlistButton } from "./WishlistButton";
 
@@ -75,11 +75,11 @@ export function ProductCard({ product, compact = false }: { product: ProductCard
         </div>
         <div className="flex flex-col items-end gap-0.5">
           {product.compareAtPrice && product.compareAtPrice > product.price && (
-            <del className="text-[11px] text-muted">{toman(product.compareAtPrice)}</del>
+            <del className="text-[11px] text-muted">{rial(product.compareAtPrice)}</del>
           )}
           <p className="flex items-center gap-1">
-            <span className="text-base font-black">{toman(product.price)}</span>
-            <span className="text-[10px] text-muted">تومان</span>
+            <span className="text-base font-black">{rial(product.price)}</span>
+            <span className="text-[10px] text-muted">ریال</span>
           </p>
         </div>
       </div>

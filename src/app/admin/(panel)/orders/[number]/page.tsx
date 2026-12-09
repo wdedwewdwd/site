@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { AlertTriangle, Download, Phone, Printer, UserRound } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/auth/session";
-import { faDateTime, faDigits, toman } from "@/lib/format";
+import { faDateTime, faDigits, rial } from "@/lib/format";
 import { ORDER_STATUS } from "@/lib/shop";
 import { getShippingConfig } from "@/lib/settings";
 import { shippingBadge } from "@/lib/shipping-shared";
@@ -83,7 +83,7 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
           {/* Summary strip */}
           <section className="card grid grid-cols-2 gap-4 p-5 text-[13px] md:grid-cols-4">
             <div className="flex flex-col gap-1"><span className="text-xs text-muted">زمان ثبت (تهران)</span><b>{faDateTime(order.createdAt)}</b></div>
-            <div className="flex flex-col gap-1"><span className="text-xs text-muted">مبلغ کل</span><b>{toman(order.total)} تومان</b></div>
+            <div className="flex flex-col gap-1"><span className="text-xs text-muted">مبلغ کل</span><b>{rial(order.total)} ریال</b></div>
             <div className="flex flex-col gap-1">
               <span className="text-xs text-muted">پرداخت</span>
               <b className={paid ? "text-success" : "text-warning"}>
@@ -124,8 +124,8 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
                         </span>
                       </td>
                       <td className="px-3 py-3 font-bold">{faDigits(i.quantity)}</td>
-                      <td className="px-3 py-3">{toman(i.unitPrice)}</td>
-                      <td className="px-5 py-3 font-bold">{toman(i.unitPrice * i.quantity)}</td>
+                      <td className="px-3 py-3">{rial(i.unitPrice)}</td>
+                      <td className="px-5 py-3 font-bold">{rial(i.unitPrice * i.quantity)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -152,7 +152,7 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
               </p>
               {order.user.nationalCode && <p>کد ملی: {faDigits(order.user.nationalCode)}</p>}
               <p className="text-muted">
-                {faDigits(customerStats._count)} سفارش موفق · مجموع خرید {toman(customerStats._sum.total ?? 0)} تومان
+                {faDigits(customerStats._count)} سفارش موفق · مجموع خرید {rial(customerStats._sum.total ?? 0)} ریال
               </p>
               <Link href={`/admin/orders?q=${order.user.phone}`} className="text-xs font-bold text-info hover:underline">همه سفارش‌های این مشتری</Link>
             </section>
@@ -205,7 +205,7 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
               <ul className="flex flex-col gap-2 text-[13px]">
                 {order.payments.map((p) => (
                   <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-canvas px-3 py-2.5">
-                    <span>{GATEWAY[p.gateway] ?? p.gateway} — {toman(p.amount)} تومان</span>
+                    <span>{GATEWAY[p.gateway] ?? p.gateway} — {rial(p.amount)} ریال</span>
                     <span className={p.status === "SUCCEEDED" ? "font-bold text-success" : p.status === "FAILED" ? "text-brand" : "text-muted"}>
                       {p.status === "SUCCEEDED" ? `موفق${p.refId ? ` · مرجع ${p.refId}` : ""}` : p.status === "FAILED" ? "ناموفق" : "در انتظار"}
                     </span>
@@ -226,7 +226,7 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
               status={order.status}
               paymentMethod={order.paymentMethod}
               hasPayment={!!paid}
-              total={toman(order.total)}
+              total={rial(order.total)}
               carrier={order.carrier ?? DEFAULT_CARRIER[order.shippingMethod]}
               pickup={pickup}
               trackingCode={order.trackingCode}

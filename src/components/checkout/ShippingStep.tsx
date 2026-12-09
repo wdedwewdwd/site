@@ -6,7 +6,7 @@ import { useState } from "react";
 import { MapPin, Pencil, Plus } from "lucide-react";
 import { RadioCard } from "./RadioCard";
 import { SHIPPING_ICONS } from "./shipping-icons";
-import { faDigits, toman } from "@/lib/format";
+import { faDigits, rial } from "@/lib/format";
 import { needsAddress, quoteShipping, shippingBadge, type ShippingOption } from "@/lib/shipping-shared";
 import type { ShippingMethod } from "@/generated/prisma/client";
 
@@ -100,7 +100,7 @@ export function ShippingStep({ addresses, methods, orderAmount, pickupAddress, s
                 </span>
                 <span className="text-xs leading-5 text-muted">{ok ? m.description : "فقط برای آدرس‌های استان تهران"}</span>
                 {ok && m.pricing === "fixed" && m.freeOver !== null && !q.freeByThreshold && (
-                  <span className="text-[11px] font-bold text-success">رایگان برای خریدهای بالای {toman(m.freeOver)} تومان</span>
+                  <span className="text-[11px] font-bold text-success">رایگان برای خریدهای بالای {rial(m.freeOver)} ریال</span>
                 )}
                 {m.key === "PICKUP" && current?.key === "PICKUP" && pickupAddress && (
                   <span className="mt-1 flex items-start gap-1.5 rounded-lg bg-canvas p-2 text-[11px] leading-5">
@@ -119,7 +119,7 @@ export function ShippingStep({ addresses, methods, orderAmount, pickupAddress, s
         {summary}
         <div className="flex items-center justify-between text-[13px]">
           <span className="text-muted">هزینه ارسال</span>
-          <span className="font-extrabold">{quote ? (shippingBadge(quote.cost, quote.collect) ?? `${toman(quote.cost)} تومان`) : "—"}</span>
+          <span className="font-extrabold">{quote ? (shippingBadge(quote.cost, quote.collect) ?? `${rial(quote.cost)} ریال`) : "—"}</span>
         </div>
         {quote?.collect && <p className="-mt-2 text-[11px] leading-5 text-muted">کرایه هنگام تحویل مستقیماً به شرکت حمل پرداخت می‌شود.</p>}
         {addressMissing && <p className="rounded-lg bg-warning-soft p-2.5 text-xs font-bold text-warning">برای این روش ارسال، یک آدرس اضافه یا انتخاب کنید.</p>}
@@ -141,13 +141,13 @@ function MethodPrice({ method, cost, collect, freeByThreshold }: { method: Metho
   if (cost === 0)
     return (
       <span className="flex shrink-0 flex-col items-end">
-        {freeByThreshold && <s className="text-[11px] text-subtle">{toman(method.price)}</s>}
+        {freeByThreshold && <s className="text-[11px] text-subtle">{rial(method.price)}</s>}
         <span className="rounded-lg bg-success-soft px-2.5 py-1 text-xs font-black text-success">رایگان</span>
       </span>
     );
   return (
     <span className="shrink-0 text-sm font-black">
-      {toman(cost)} <span className="text-[10px] font-normal text-muted">تومان</span>
+      {rial(cost)} <span className="text-[10px] font-normal text-muted">ریال</span>
     </span>
   );
 }

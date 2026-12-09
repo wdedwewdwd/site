@@ -1,13 +1,12 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { db } from "./db";
-import { faDigits } from "./format";
+import { faDigits, fromRial, RIALS_PER_TOMAN } from "./format";
+import { PRODUCT_PRICE_MAX, PRODUCT_PRICE_MIN } from "./product-price";
 import { toEnDigits } from "./validation";
 import type { SheetCell, SheetRows } from "./xlsx-read";
 
-/** Same bounds as the product form; the upper one keeps prices inside the database's integer column. */
-export const MIN_PRICE = 1000;
-export const MAX_PRICE = 2_000_000_000;
+type PriceUnit = "rial" | "toman";
 
 export type PriceChange = { id: string; sku: string; name: string; from: number; to: number };
 export type PriceProblem = { row: number; sku: string; message: string };
@@ -28,31 +27,37 @@ function findColumns(rows: SheetRows) {
     const titles = rows[r].map((c) => (typeof c === "string" ? norm(c) : ""));
     const sku = titles.findIndex((t) => t.startsWith("کد کالا"));
     const price = titles.findIndex((t) => t.startsWith("قیمت جدید"));
-    if (sku >= 0 && price >= 0) return { headerRow: r, sku, price };
+    if (sku >= 0 && price >= 0) {
+      // Older exported workbooks used toman, as did files with an unmarked header.
+      const unit: PriceUnit = titles[price].includes("ریال") ? "rial" : "toman";
+      return { headerRow: r, sku, price, unit };
+    }
   }
   return null;
 }
 
-/** Turns what the owner typed into toman, accepting Persian/Arabic digits, separators and «تومان». */
-export function parsePrice(cell: SheetCell): { value: number | null } | { error: string } {
+/** Converts the workbook's unit into the stored toman amount exactly once. */
+export function parsePrice(cell: SheetCell, unit: PriceUnit): { value: number | null } | { error: string } {
   if (cell === null) return { value: null };
   if (typeof cell === "number") {
     const n = Math.round(cell);
     if (Math.abs(cell - n) > 1e-6) return { error: "قیمت باید عدد صحیح (بدون اعشار) باشد" };
-    return checkRange(n);
+    return checkRange(n, unit);
   }
   const s = toEnDigits(cell)
-    .replace(/تومان/g, "")
+    .replace(unit === "rial" ? /ریال/g : /تومان/g, "")
     .replace(/[\s,٬،'’_]/g, "")
     .trim();
   if (s === "") return { value: null };
   if (!/^\d{1,12}$/.test(s)) return { error: `«${cell.trim().slice(0, 30)}» عدد نیست` };
-  return checkRange(Number(s));
+  return checkRange(Number(s), unit);
 }
-function checkRange(n: number): { value: number } | { error: string } {
-  if (n < MIN_PRICE) return { error: "قیمت باید حداقل ۱۰۰۰ تومان باشد" };
-  if (n > MAX_PRICE) return { error: "قیمت بیش از حد بزرگ است" };
-  return { value: n };
+function checkRange(n: number, unit: PriceUnit): { value: number } | { error: string } {
+  if (unit === "rial" && n % RIALS_PER_TOMAN !== 0) return { error: "قیمت ریالی باید مضرب ۱۰ باشد" };
+  const value = unit === "rial" ? fromRial(n) : n;
+  if (value < PRODUCT_PRICE_MIN) return { error: unit === "rial" ? "قیمت باید حداقل ۱۰٬۰۰۰ ریال باشد" : "قیمت باید حداقل ۱٬۰۰۰ تومان باشد" };
+  if (value > PRODUCT_PRICE_MAX) return { error: "قیمت بیش از حد بزرگ است" };
+  return { value };
 }
 
 const skuOf = (cell: SheetCell) => (cell === null ? "" : toEnDigits(String(cell)).trim().toUpperCase());
@@ -72,7 +77,7 @@ export async function planPriceImport(rows: SheetRows): Promise<PricePlan | { er
   for (let r = cols.headerRow + 1; r < rows.length; r++) {
     const row = rows[r] ?? [];
     const sku = skuOf(row[cols.sku] ?? null);
-    const parsed = parsePrice(row[cols.price] ?? null);
+    const parsed = parsePrice(row[cols.price] ?? null, cols.unit);
     if (!sku) {
       if ("error" in parsed || parsed.value !== null) problems.push({ row: r + 1, sku: "", message: "کد کالا خالی است" });
       continue;

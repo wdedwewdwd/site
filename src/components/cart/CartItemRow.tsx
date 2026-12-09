@@ -6,7 +6,7 @@ import { useTransition } from "react";
 import { LoaderCircle, Minus, Plus, Trash2 } from "lucide-react";
 import { setCartQuantity } from "@/app/actions/cart";
 import { toast } from "@/components/ui/Toaster";
-import { faDigits, toman } from "@/lib/format";
+import { faDigits, rial } from "@/lib/format";
 
 type Props = {
   productId: string;
@@ -73,8 +73,8 @@ export function CartItemRow(p: Props) {
       <div className="flex items-center justify-between gap-6 border-t border-line pt-3 sm:border-t-0 sm:border-r sm:pt-0 sm:pr-6">
         <div className="flex flex-col items-start gap-0.5">
           <p className="flex items-baseline gap-1">
-            <span className="text-lg font-black">{toman(p.unitPrice)}</span>
-            <span className="text-[10px] text-muted">تومان</span>
+            <span className="text-lg font-black">{rial(p.unitPrice)}</span>
+            <span className="text-[10px] text-muted">ریال</span>
           </p>
           <span className="text-[11px] text-muted">قیمت واحد</span>
         </div>

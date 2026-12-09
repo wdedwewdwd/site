@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { CircleCheck, CircleX, Download, FileText } from "lucide-react";
 import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth/session";
-import { faDigits, toman } from "@/lib/format";
+import { faDigits, rial } from "@/lib/format";
 import { invoiceTitle } from "@/lib/invoice";
 import { getShippingConfig } from "@/lib/settings";
 import { PayAgainButton } from "@/components/checkout/PayAgainButton";
@@ -55,7 +55,7 @@ export default async function OrderResultPage({ params, searchParams }: PageProp
             </div>
             <div className="flex flex-col gap-1">
               <dt className="text-xs text-muted">مبلغ</dt>
-              <dd className="font-black">{toman(order.total)} تومان</dd>
+              <dd className="font-black">{rial(order.total)} ریال</dd>
             </div>
             {order.payments[0]?.refId && (
               <div className="flex flex-col gap-1">

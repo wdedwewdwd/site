@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { Bell, BellOff, ChevronRight, Lock, LockOpen, MessagesSquare, MonitorSmartphone, Phone, Search, Trash2, UserRound, Volume2, VolumeX } from "lucide-react";
 import { deleteChatConversation, staffMarkChatRead, staffSendChat, staffSetChatStatus } from "@/app/actions/admin/chat";
-import { faDigits, toman } from "@/lib/format";
+import { faDigits, rial } from "@/lib/format";
 import type { ChatMessageDTO, StaffConversationDTO, StaffCustomerInfo } from "@/lib/chat-types";
 import { Composer, MessageList, mergeMessages, relativeTime, type UiMessage } from "@/components/chat/parts";
 import { toast } from "@/components/ui/Toaster";
@@ -414,7 +414,7 @@ function CustomerPanel({ conversation: c, customer }: { conversation: StaffConve
         <div className="flex flex-col gap-2 border-t border-line pt-4">
           <h4 className="font-black">سابقه خرید</h4>
           <p className="text-muted">
-            {faDigits(customer.orderCount)} سفارش پرداخت‌شده · جمع {toman(customer.totalSpent)} تومان
+            {faDigits(customer.orderCount)} سفارش پرداخت‌شده · جمع {rial(customer.totalSpent)} ریال
           </p>
           {customer.orders.length > 0 ? (
             <ul className="flex flex-col gap-1.5">
@@ -423,7 +423,7 @@ function CustomerPanel({ conversation: c, customer }: { conversation: StaffConve
                   <Link href={`/admin/orders/${o.number}`} className="flex items-center justify-between gap-2 rounded-lg border border-line px-2.5 py-2 hover:bg-canvas">
                     <span className="font-bold">#{faDigits(o.number)}</span>
                     <span className="text-muted">{o.statusLabel}</span>
-                    <span>{toman(o.total)}</span>
+                    <span>{rial(o.total)}</span>
                   </Link>
                 </li>
               ))}

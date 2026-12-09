@@ -1,4 +1,4 @@
-import { faDateTime, faDigits, toman } from "@/lib/format";
+import { faDateTime, faDigits, rial } from "@/lib/format";
 import { SITE } from "@/lib/shop";
 import { shippingCostText, type ShippingConfig } from "@/lib/shipping-shared";
 import type { getContact } from "@/lib/settings";
@@ -64,8 +64,8 @@ export function InvoiceSheet({ order, contact, shipping }: { order: InvoiceOrder
             <th className="border border-line px-2 py-1.5 text-right">شرح کالا</th>
             <th className="border border-line px-2 py-1.5 text-right">کد کالا</th>
             <th className="border border-line px-2 py-1.5 text-right">تعداد</th>
-            <th className="border border-line px-2 py-1.5 text-right">مبلغ واحد (تومان)</th>
-            <th className="border border-line px-2 py-1.5 text-right">مبلغ کل (تومان)</th>
+            <th className="border border-line px-2 py-1.5 text-right">مبلغ واحد (ریال)</th>
+            <th className="border border-line px-2 py-1.5 text-right">مبلغ کل (ریال)</th>
           </tr>
         </thead>
         <tbody>
@@ -75,16 +75,16 @@ export function InvoiceSheet({ order, contact, shipping }: { order: InvoiceOrder
               <td className="border border-line px-2 py-1.5">{i.name}</td>
               <td className="border border-line px-2 py-1.5" dir="ltr">{i.sku}</td>
               <td className="border border-line px-2 py-1.5">{faDigits(i.quantity)}</td>
-              <td className="border border-line px-2 py-1.5">{toman(i.unitPrice)}</td>
-              <td className="border border-line px-2 py-1.5">{toman(i.unitPrice * i.quantity)}</td>
+              <td className="border border-line px-2 py-1.5">{rial(i.unitPrice)}</td>
+              <td className="border border-line px-2 py-1.5">{rial(i.unitPrice * i.quantity)}</td>
             </tr>
           ))}
         </tbody>
         <tfoot>
-          <tr><td colSpan={5} className="border border-line px-2 py-1.5 text-left">جمع کالاها</td><td className="border border-line px-2 py-1.5">{toman(order.subtotal)}</td></tr>
-          {order.discount > 0 && <tr><td colSpan={5} className="border border-line px-2 py-1.5 text-left">تخفیف</td><td className="border border-line px-2 py-1.5">{toman(order.discount)}−</td></tr>}
-          <tr><td colSpan={5} className="border border-line px-2 py-1.5 text-left">هزینه ارسال ({shipping.methods[order.shippingMethod].title})</td><td className="border border-line px-2 py-1.5">{order.shippingCollect || order.shippingCost === 0 ? shippingCostText(order.shippingCost, order.shippingCollect, toman) : toman(order.shippingCost)}</td></tr>
-          <tr className="bg-surface font-black"><td colSpan={5} className="border border-line px-2 py-1.5 text-left">مبلغ قابل پرداخت</td><td className="border border-line px-2 py-1.5">{toman(order.total)}</td></tr>
+          <tr><td colSpan={5} className="border border-line px-2 py-1.5 text-left">جمع کالاها</td><td className="border border-line px-2 py-1.5">{rial(order.subtotal)}</td></tr>
+          {order.discount > 0 && <tr><td colSpan={5} className="border border-line px-2 py-1.5 text-left">تخفیف</td><td className="border border-line px-2 py-1.5">{rial(order.discount)}−</td></tr>}
+          <tr><td colSpan={5} className="border border-line px-2 py-1.5 text-left">هزینه ارسال ({shipping.methods[order.shippingMethod].title})</td><td className="border border-line px-2 py-1.5">{order.shippingCollect || order.shippingCost === 0 ? shippingCostText(order.shippingCost, order.shippingCollect) : rial(order.shippingCost)}</td></tr>
+          <tr className="bg-surface font-black"><td colSpan={5} className="border border-line px-2 py-1.5 text-left">مبلغ قابل پرداخت</td><td className="border border-line px-2 py-1.5">{rial(order.total)}</td></tr>
         </tfoot>
       </table>
 
@@ -114,7 +114,7 @@ export function InvoiceSheet({ order, contact, shipping }: { order: InvoiceOrder
             <p className="text-base font-black" dir="ltr">{faDigits(order.receiverPhone)}</p>
             <p>سفارش #{faDigits(order.number)}{order.carrier && <> — {order.carrier}</>}</p>
             {/* A thick border rather than a dark fill: browsers skip backgrounds when printing. */}
-            {codDue && <p className="mt-1 rounded-md border-2 border-ink px-2 py-1 text-center text-[14px] font-black">مبلغ قابل دریافت در محل: {toman(order.total)} تومان</p>}
+            {codDue && <p className="mt-1 rounded-md border-2 border-ink px-2 py-1 text-center text-[14px] font-black">مبلغ قابل دریافت در محل: {rial(order.total)} ریال</p>}
           </div>
         </div>
       </section>

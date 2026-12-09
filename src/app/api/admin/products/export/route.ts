@@ -1,3 +1,4 @@
+import { toRial } from "@/lib/format";
 import { requireStaff } from "@/lib/auth/session";
 import { parseProductFilters } from "@/lib/admin-products";
 import { jKey, tehranJDate } from "@/lib/jalali";
@@ -31,12 +32,12 @@ export async function GET(req: Request) {
       { title: "عکس کالا", width: 14, style: "note" },
       { title: "نام کالا", width: 58, style: "text" },
       { title: "کد کالا", width: 14, style: "code" },
-      { title: "قیمت فعلی (تومان)", width: 18, style: "money" },
-      { title: "قیمت جدید (تومان)", width: 20, style: "input" },
+      { title: "قیمت فعلی (ریال)", width: 18, style: "money" },
+      { title: "قیمت جدید (ریال)", width: 20, style: "input" },
     ],
     rowHeight: 54,
     rows: products.map((p, i) => ({
-      cells: [thumbs[i] ? null : "بدون عکس", p.name, p.sku, p.price, null],
+      cells: [thumbs[i] ? null : "بدون عکس", p.name, p.sku, toRial(p.price), null],
       image: thumbs[i] && { ...thumbs[i], alt: p.name },
     })),
     footer: `&C${SITE.name} — لیست قیمت محصولات — صفحه &P از &N`,

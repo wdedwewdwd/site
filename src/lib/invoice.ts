@@ -1,6 +1,6 @@
 import "server-only";
 import { env } from "./env";
-import { faDigits, toman } from "./format";
+import { faDigits, rial, toRial } from "./format";
 import { ORDER_STATUS, SITE } from "./shop";
 import { needsAddress, shippingCostText, type ShippingConfig } from "./shipping-shared";
 import type { getContact } from "./settings";
@@ -91,7 +91,7 @@ export function buildInvoice(order: InvoiceOrder, contact: Contact, shipping: Sh
     proforma && status === "PENDING_PAYMENT" && "این سند پیش‌فاکتور است؛ فاکتور فروش پس از پرداخت صادر می‌شود.",
     status === "CANCELLED" && "این سفارش لغو شده است.",
     status === "REFUNDED" && "کالاهای این سفارش مرجوع شده است.",
-    "همهٔ مبالغ به تومان است.",
+    "همهٔ مبالغ به ریال است.",
     `${SITE.name} ۷ روز ضمانت بازگشت کالا می‌دهد؛ شرایط کامل در ${website}/returns`,
     `این ${proforma ? "پیش‌فاکتور" : "فاکتور"} به‌صورت الکترونیکی از سایت ${website} صادر شده است.`,
   ].filter((v): v is string => !!v);
@@ -134,12 +134,12 @@ export function buildInvoice(order: InvoiceOrder, contact: Contact, shipping: Sh
     ],
     items: order.items.map((i) => ({ name: i.name, sku: i.sku, quantity: i.quantity, unitPrice: i.unitPrice, total: i.unitPrice * i.quantity })),
     sums: [
-      { label: "جمع کالاها", value: `${toman(order.subtotal)} تومان` },
+      { label: "جمع کالاها", value: `${rial(order.subtotal)} ریال` },
       ...(order.discount > 0
-        ? [{ label: order.discountCode ? `تخفیف (کد ${order.discountCode})` : "تخفیف", value: `${toman(order.discount)}− تومان`, discount: true }]
+        ? [{ label: order.discountCode ? `تخفیف (کد ${order.discountCode})` : "تخفیف", value: `${rial(order.discount)}− ریال`, discount: true }]
         : []),
       // The method itself is shown with the order's details.
-      { label: "هزینه ارسال", value: shippingCostText(order.shippingCost, order.shippingCollect, toman) },
+      { label: "هزینه ارسال", value: shippingCostText(order.shippingCost, order.shippingCollect) },
     ],
     total: {
       label:
@@ -150,8 +150,8 @@ export function buildInvoice(order: InvoiceOrder, contact: Contact, shipping: Sh
             : paid
               ? "مبلغ پرداخت شده"
               : "مبلغ قابل پرداخت در محل",
-      value: `${toman(order.total)} تومان`,
-      words: `${amountInWords(order.total)} تومان`,
+      value: `${rial(order.total)} ریال`,
+      words: `${amountInWords(toRial(order.total))} ریال`,
     },
     payment: lines([
       { label: "روش پرداخت", value: paymentMethod },

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ShippingMethod } from "@/generated/prisma/client";
+import { rial } from "./format";
 
 /**
  * Shipping methods offered at checkout. The set is fixed (each one has its own rules), but the owner edits
@@ -145,9 +146,9 @@ export function availableMethods(c: ShippingConfig, province: string | null) {
 export const needsAddress = (m: ShippingMethod) => m !== "PICKUP";
 
 /** How an order's shipping cost reads: an amount, «رایگان» or «پس‌کرایه». */
-export function shippingCostText(cost: number, collect: boolean, toman: (n: number) => string) {
+export function shippingCostText(cost: number, collect: boolean) {
   if (collect) return "پس‌کرایه (هنگام تحویل)";
-  return cost === 0 ? "رایگان" : `${toman(cost)} تومان`;
+  return cost === 0 ? "رایگان" : `${rial(cost)} ریال`;
 }
 
 /** For summary rows: «پس‌کرایه» / «رایگان», or undefined to show the amount. */

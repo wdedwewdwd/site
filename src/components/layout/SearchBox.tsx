@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Suspense, useEffect, useId, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, LayoutGrid, LoaderCircle, Search, X } from "lucide-react";
-import { faDigits, toman } from "@/lib/format";
+import { faDigits, rial } from "@/lib/format";
 
 type Suggestion = { slug: string; name: string; price: number; inStock: boolean; image: string | null };
 type Results = { products: Suggestion[]; categories: { slug: string; name: string }[]; total: number; partial: boolean };
@@ -196,7 +196,7 @@ function LiveSearch({ className }: { className: string }) {
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span className="truncate text-[13px] font-bold">{p.name}</span>
                         <span className="text-xs text-muted">
-                          {p.inStock ? <><b className="text-ink">{toman(p.price)}</b> تومان</> : <span className="font-bold text-brand">ناموجود</span>}
+                          {p.inStock ? <><b className="text-ink">{rial(p.price)}</b> ریال</> : <span className="font-bold text-brand">ناموجود</span>}
                         </span>
                       </span>
                       <ChevronLeft className="size-4 shrink-0 text-subtle" aria-hidden />

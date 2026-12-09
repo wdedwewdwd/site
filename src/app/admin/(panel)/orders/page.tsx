@@ -3,7 +3,7 @@ import { Clock3, Printer } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/auth/session";
 import { expireStaleOrders } from "@/lib/orders";
-import { faDateTime, faDigits, toman } from "@/lib/format";
+import { faDateTime, faDigits, rial } from "@/lib/format";
 import { tehranToday } from "@/lib/jalali";
 import { ORDER_PRESETS, ORDERS_PAGE_SIZE, orderSort, orderWhere, parseOrderFilters, waitingTime, type StatusFilter } from "@/lib/admin-orders";
 import { NEEDS_ACTION } from "@/lib/order-flow";
@@ -131,7 +131,7 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
             </p>
             <p className="flex items-center justify-between gap-2 text-muted">
               <span>{o.city}، {faDigits(o._count.items)} قلم</span>
-              <b className="text-ink">{toman(o.total)} تومان</b>
+              <b className="text-ink">{rial(o.total)} ریال</b>
             </p>
             <p className="flex flex-wrap items-center gap-2 text-[11px]">
               <span className={`font-bold ${o.paid ? "text-success" : "text-muted"}`}>
@@ -156,7 +156,7 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
               <th className="px-4 py-3 text-right font-bold">مشتری</th>
               <th className="px-4 py-3 text-right font-bold">شهر</th>
               <th className="px-4 py-3 text-right font-bold">اقلام</th>
-              <th className="px-4 py-3 text-right font-bold">مبلغ (تومان)</th>
+              <th className="px-4 py-3 text-right font-bold">مبلغ (ریال)</th>
               <th className="px-4 py-3 text-right font-bold">پرداخت</th>
               <th className="px-4 py-3 text-right font-bold">وضعیت</th>
               <th className="px-4 py-3 text-right font-bold">زمان ثبت (تهران)</th>
@@ -177,7 +177,7 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
                 </td>
                 <td className="px-4 py-3 text-muted">{o.city}</td>
                 <td className="px-4 py-3">{faDigits(o._count.items)}</td>
-                <td className="px-4 py-3 font-bold">{toman(o.total)}</td>
+                <td className="px-4 py-3 font-bold">{rial(o.total)}</td>
                 <td className="px-4 py-3">
                   <span className="block">{o.paymentMethod === "ONLINE" ? "آنلاین" : "در محل"}</span>
                   <span className={`text-[11px] font-bold ${o.paid ? "text-success" : "text-muted"}`}>{o.paid ? "پرداخت‌شده" : "پرداخت‌نشده"}</span>

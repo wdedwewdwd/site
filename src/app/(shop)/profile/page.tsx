@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ChevronLeft, LayoutDashboard, UserRound } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth/session";
-import { faDate, faDateTime, faDigits, toman } from "@/lib/format";
+import { faDate, faDateTime, faDigits, rial } from "@/lib/format";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { PageBar } from "@/components/layout/PageBar";
 import { ProfileNav } from "@/components/profile/ProfileNav";
@@ -104,7 +104,7 @@ export default async function ProfileDashboard() {
                       <span className="text-xs text-muted">ثبت شده در تاریخ {faDate(o.createdAt)}</span>
                     </span>
                     <StatusBadge status={o.status} />
-                    <span className="hidden text-sm font-black sm:block">{toman(o.total)} تومان</span>
+                    <span className="hidden text-sm font-black sm:block">{rial(o.total)} ریال</span>
                     <ChevronLeft className="size-5 text-muted" aria-hidden />
                   </Link>
                 </li>

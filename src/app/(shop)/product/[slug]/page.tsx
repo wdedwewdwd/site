@@ -5,7 +5,7 @@ import { BadgeCheck, Bell, Star } from "lucide-react";
 import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth/session";
 import { productCardSelect } from "@/lib/catalog";
-import { faDigits, rating, toman } from "@/lib/format";
+import { faDigits, rating, rial, toRial } from "@/lib/format";
 import { shopProductWhere } from "@/lib/settings";
 import { SITE } from "@/lib/shop";
 import { Gallery } from "@/components/product/Gallery";
@@ -86,7 +86,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
           offers: {
             "@type": "Offer",
             priceCurrency: "IRR",
-            price: product.price * 10,
+            price: toRial(product.price),
             availability: inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
           },
         }}
@@ -137,11 +137,11 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
           <div className="card flex flex-wrap items-center justify-between gap-4 p-5">
             <div className="flex flex-col gap-1">
               {product.compareAtPrice && product.compareAtPrice > product.price && (
-                <del className="text-xs text-muted">{toman(product.compareAtPrice)} تومان</del>
+                <del className="text-xs text-muted">{rial(product.compareAtPrice)} ریال</del>
               )}
               <p className="flex items-baseline gap-1.5">
-                <span className="text-2xl font-black text-brand">{toman(product.price)}</span>
-                <span className="text-xs text-muted">تومان</span>
+                <span className="text-2xl font-black text-brand">{rial(product.price)}</span>
+                <span className="text-xs text-muted">ریال</span>
               </p>
             </div>
             {inStock ? (
@@ -228,11 +228,11 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
             <div className="flex items-center gap-3">
               <div className="flex shrink-0 flex-col">
                 {product.compareAtPrice && product.compareAtPrice > product.price && (
-                  <del className="text-[11px] text-muted">{toman(product.compareAtPrice)}</del>
+                  <del className="text-[11px] text-muted">{rial(product.compareAtPrice)}</del>
                 )}
                 <p className="flex items-baseline gap-1">
-                  <span className="text-lg font-black text-brand">{toman(product.price)}</span>
-                  <span className="text-[11px] text-muted">تومان</span>
+                  <span className="text-lg font-black text-brand">{rial(product.price)}</span>
+                  <span className="text-[11px] text-muted">ریال</span>
                 </p>
               </div>
               <AddToCartButton productId={product.id} variant="full" className="!min-w-0 flex-1 px-3" />

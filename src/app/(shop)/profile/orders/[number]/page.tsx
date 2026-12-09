@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { AlertTriangle, Ban, Check, CreditCard, Download, FileText, Headset, History, MapPin, Star, Truck } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth/session";
-import { faDigits, toman } from "@/lib/format";
+import { faDigits, rial } from "@/lib/format";
 import { buildInvoice, invoiceDate, invoiceInclude } from "@/lib/invoice";
 import { customerReason } from "@/lib/order-flow";
 import { expireStaleOrders, PAYMENT_WINDOW_MIN, paymentSecondsLeft } from "@/lib/orders";
@@ -79,7 +79,7 @@ export default async function OrderDetailPage({ params, searchParams }: PageProp
               </div>
               {/* Commas rather than «·», which reads like a Persian zero next to numbers. */}
               <p className="text-xs leading-6 text-muted">
-                ثبت شده در {invoiceDate(order.createdAt)}، {faDigits(itemCount)} کالا، {toman(order.total)} تومان
+                ثبت شده در {invoiceDate(order.createdAt)}، {faDigits(itemCount)} کالا، {rial(order.total)} ریال
               </p>
             </div>
           </div>
@@ -216,7 +216,7 @@ export default async function OrderDetailPage({ params, searchParams }: PageProp
                         </span>
                         <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
                           <span>
-                            {faDigits(i.quantity)} عدد × {toman(i.unitPrice)} تومان
+                            {faDigits(i.quantity)} عدد × {rial(i.unitPrice)} ریال
                           </span>
                           {order.status === "DELIVERED" && href && (
                             <Link href={`${href}#reviews`} className="flex items-center gap-1 font-bold text-brand hover:underline">
@@ -226,7 +226,7 @@ export default async function OrderDetailPage({ params, searchParams }: PageProp
                           )}
                         </span>
                       </span>
-                      <span className="shrink-0 text-sm font-black">{toman(i.unitPrice * i.quantity)}</span>
+                      <span className="shrink-0 text-sm font-black">{rial(i.unitPrice * i.quantity)}</span>
                     </li>
                   );
                 })}

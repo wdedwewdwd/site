@@ -3,7 +3,7 @@ import Image from "next/image";
 import { requireStaff } from "@/lib/auth/session";
 import { parseProductFilters, productListQuery } from "@/lib/admin-products";
 import { exportFilterLabel, exportProducts } from "@/lib/product-export";
-import { faDigits, toman } from "@/lib/format";
+import { faDigits, rial } from "@/lib/format";
 import { jLong, jNumeric, tehranToday } from "@/lib/jalali";
 import { SITE } from "@/lib/shop";
 import { BackButton } from "@/components/layout/BackButton";
@@ -64,8 +64,8 @@ export default async function PrintProductsPage({ searchParams }: PageProps<"/ad
                 <th className="w-[22mm] border border-ink px-2 py-2 font-bold">عکس کالا</th>
                 <th className="border border-ink px-2 py-2 text-right font-bold">نام کالا</th>
                 <th className="w-[24mm] border border-ink px-2 py-2 font-bold">کد کالا</th>
-                <th className="w-[28mm] border border-ink px-2 py-2 font-bold">قیمت فعلی (تومان)</th>
-                <th className="w-[32mm] border border-ink px-2 py-2 font-bold">قیمت جدید (تومان)</th>
+                <th className="w-[28mm] border border-ink px-2 py-2 font-bold">قیمت فعلی (ریال)</th>
+                <th className="w-[32mm] border border-ink px-2 py-2 font-bold">قیمت جدید (ریال)</th>
               </tr>
             </thead>
             <tbody>
@@ -80,7 +80,7 @@ export default async function PrintProductsPage({ searchParams }: PageProps<"/ad
                   </td>
                   <td className="border border-line px-2 py-1 font-bold leading-5">{p.name}</td>
                   <td className="border border-line px-1 py-1 text-center" dir="ltr">{faDigits(p.sku)}</td>
-                  <td className="border border-line px-1 py-1 text-center font-bold">{toman(p.price)}</td>
+                  <td className="border border-line px-1 py-1 text-center font-bold">{rial(p.price)}</td>
                   <td className="border border-line bg-[#fff6d5] [print-color-adjust:exact]" />
                 </tr>
               ))}

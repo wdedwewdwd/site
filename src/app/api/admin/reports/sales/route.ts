@@ -1,4 +1,5 @@
 import { requireStaff } from "@/lib/auth/session";
+import { toRial } from "@/lib/format";
 import { jKey, jLong } from "@/lib/jalali";
 import { parseReportParams, salesReport } from "@/lib/reports";
 
@@ -21,20 +22,20 @@ export async function GET(req: Request) {
   const rows: (string | number)[][] = [
     ["گزارش فروش آریزون یدک", `${jLong(from)} تا ${jLong(to)}`],
     [],
-    ["مبلغ کل فروش (تومان)", r.totals.revenue],
+    ["مبلغ کل فروش (ریال)", toRial(r.totals.revenue)],
     ["تعداد سفارش", r.totals.orders],
-    ["میانگین هر سفارش (تومان)", r.totals.avg],
+    ["میانگین هر سفارش (ریال)", toRial(r.totals.avg)],
     ["قطعه فروخته‌شده", r.totals.items],
-    ["تخفیف (تومان)", r.totals.discount],
-    ["هزینه ارسال دریافتی (تومان)", r.totals.shipping],
+    ["تخفیف (ریال)", toRial(r.totals.discount)],
+    ["هزینه ارسال دریافتی (ریال)", toRial(r.totals.shipping)],
     ["مشتری جدید", r.totals.newCustomers],
     ["لغو یا مرجوع", r.totals.cancelled],
     [],
-    ["بازه", "تعداد سفارش", "قطعه", "مبلغ فروش (تومان)"],
-    ...r.series.map((s) => [s.fullLabel, s.orders, s.items, s.revenue]),
+    ["بازه", "تعداد سفارش", "قطعه", "مبلغ فروش (ریال)"],
+    ...r.series.map((s) => [s.fullLabel, s.orders, s.items, toRial(s.revenue)]),
     [],
-    ["پرفروش‌ترین قطعات", "تعداد", "مبلغ (تومان)"],
-    ...r.topProducts.map((p) => [p.name, p.quantity, p.revenue]),
+    ["پرفروش‌ترین قطعات", "تعداد", "مبلغ (ریال)"],
+    ...r.topProducts.map((p) => [p.name, p.quantity, toRial(p.revenue)]),
   ];
   const csv = "\uFEFF" + rows.map((r) => r.map(cell).join(",")).join("\r\n");
   return new Response(csv, {

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ShoppingCart } from "lucide-react";
 import { getCart } from "@/lib/cart";
-import { faDigits, toman } from "@/lib/format";
+import { faDigits, rial } from "@/lib/format";
 import { MAX_QTY_PER_ITEM } from "@/lib/shop";
 import { hideOutOfStock } from "@/lib/settings";
 import { CartItemRow } from "@/components/cart/CartItemRow";
@@ -94,7 +94,7 @@ export default async function CartPage() {
           ) : (
             <span className="btn-primary hidden w-full cursor-not-allowed py-3.5 text-base opacity-50 md:flex" aria-disabled>ادامه فرآیند خرید</span>
           )}
-          <p className="text-center text-[11px] text-muted">مبلغ نهایی {toman(payable)} تومان بدون احتساب هزینه ارسال</p>
+          <p className="text-center text-[11px] text-muted">مبلغ نهایی {rial(payable)} ریال بدون احتساب هزینه ارسال</p>
         </div>
         <DiscountForm applied={cart.discountCode} error={cart.discountError} />
       </aside>
@@ -110,8 +110,8 @@ export default async function CartPage() {
         <div className="flex shrink-0 flex-col">
           <span className="text-[11px] text-muted">مبلغ قابل پرداخت</span>
           <p className="flex items-baseline gap-1">
-            <span className="text-lg font-black">{toman(payable)}</span>
-            <span className="text-[11px] text-muted">تومان</span>
+            <span className="text-lg font-black">{rial(payable)}</span>
+            <span className="text-[11px] text-muted">ریال</span>
           </p>
         </div>
         {cart.allAvailable ? (

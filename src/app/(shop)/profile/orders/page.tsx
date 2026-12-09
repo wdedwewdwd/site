@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Download, FileText, PackageSearch, Search, ShoppingBag, Truck, X } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth/session";
-import { faDigits, toman } from "@/lib/format";
+import { faDigits, rial } from "@/lib/format";
 import { invoiceDate, invoiceTitle } from "@/lib/invoice";
 import { expireStaleOrders, paymentSecondsLeft } from "@/lib/orders";
 import { getShippingConfig } from "@/lib/settings";
@@ -189,7 +189,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/profile/o
                       </div>
                       <div className="flex flex-col gap-1">
                         <dt className="text-muted">مبلغ کل</dt>
-                        <dd className="whitespace-nowrap text-sm font-black">{toman(o.total)} تومان</dd>
+                        <dd className="whitespace-nowrap text-sm font-black">{rial(o.total)} ریال</dd>
                       </div>
                     </dl>
                   </div>

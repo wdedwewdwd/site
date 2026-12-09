@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { Eye, EyeOff, ExternalLink, FolderInput, ImageOff, LoaderCircle, PackageCheck, PackageX, Pencil, Tags, Trash2, X } from "lucide-react";
 import { bulkProducts, type BulkAction } from "@/app/actions/admin/products";
-import { discountPercent, faDigits, toman } from "@/lib/format";
+import { discountPercent, faDigits, rial } from "@/lib/format";
 import { Modal } from "@/components/ui/Modal";
 import { toast } from "@/components/ui/Toaster";
 import { ToggleActiveButton } from "@/components/admin/ToggleActiveButton";
@@ -116,7 +116,7 @@ export function ProductList({ rows, categories, back, savedId }: { rows: Product
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-[13px]">
               <div className="flex flex-col">
-                <span className="text-[11px] text-muted">قیمت (تومان)</span>
+                <span className="text-[11px] text-muted">قیمت (ریال)</span>
                 <PriceCell p={p} />
               </div>
               <div className="flex flex-col">
@@ -150,7 +150,7 @@ export function ProductList({ rows, categories, back, savedId }: { rows: Product
               <th className="px-3 py-3 text-right font-bold">محصول</th>
               <th className="px-3 py-3 text-right font-bold">کد کالا</th>
               <th className="px-3 py-3 text-right font-bold">دسته</th>
-              <th className="px-3 py-3 text-right font-bold">قیمت فروش (تومان)</th>
+              <th className="px-3 py-3 text-right font-bold">قیمت فروش (ریال)</th>
               <th className="px-3 py-3 text-right font-bold">موجودی</th>
               <th className="px-3 py-3 text-right font-bold">وضعیت</th>
               <th className="px-3 py-3"><span className="sr-only">عملیات</span></th>
@@ -261,7 +261,7 @@ function PriceCell({ p }: { p: ProductRow }) {
       {off > 0 && (
         <span className="flex items-center gap-1.5 text-[11px]">
           <span className="rounded bg-brand-soft px-1 font-black text-brand">{faDigits(off)}٪</span>
-          <s className="text-subtle">{toman(p.compareAtPrice!)}</s>
+          <s className="text-subtle">{rial(p.compareAtPrice!)}</s>
         </span>
       )}
     </span>

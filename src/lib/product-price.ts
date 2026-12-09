@@ -1,0 +1,2 @@
+export const PRODUCT_PRICE_MIN = 1000;
+export const PRODUCT_PRICE_MAX = 2_147_483_647;

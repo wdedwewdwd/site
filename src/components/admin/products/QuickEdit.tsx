@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { Check, LoaderCircle, Pencil, X } from "lucide-react";
 import { quickUpdateProduct } from "@/app/actions/admin/products";
-import { toman } from "@/lib/format";
+import { rial, toRial } from "@/lib/format";
 import { toast } from "@/components/ui/Toaster";
 
 /**
@@ -14,16 +14,16 @@ export function QuickEdit({ id, field, value, label, className = "" }: { id: str
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [pending, start] = useTransition();
-  const shown = toman(value);
+  const shown = rial(value);
 
   const open = () => {
-    setDraft(String(value));
+    setDraft(String(toRial(value)));
     setEditing(true);
   };
   const save = () => {
-    if (draft.trim() === String(value)) return setEditing(false);
+    if (draft.trim() === String(toRial(value))) return setEditing(false);
     start(async () => {
-      const res = await quickUpdateProduct({ id, field, value: draft });
+      const res = await quickUpdateProduct({ id, field, valueRial: draft });
       toast(res.message, res.ok ? "success" : "error");
       if (res.ok) setEditing(false);
     });
@@ -35,7 +35,7 @@ export function QuickEdit({ id, field, value, label, className = "" }: { id: str
         type="button"
         onClick={open}
         title={`ویرایش سریع ${label}`}
-        aria-label={`${label}: ${shown}. برای ویرایش بزنید`}
+        aria-label={`${label}: ${shown} ریال. برای ویرایش بزنید`}
         className={`group/qe inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 -mx-1.5 hover:bg-surface ${className}`}
       >
         <span>{shown}</span>

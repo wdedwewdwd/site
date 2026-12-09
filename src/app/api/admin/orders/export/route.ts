@@ -1,3 +1,4 @@
+import { toRial } from "@/lib/format";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/auth/session";
 import { orderSort, orderWhere, parseOrderFilters } from "@/lib/admin-orders";
@@ -26,7 +27,7 @@ export async function GET(req: Request) {
     include: { user: { select: { firstName: true, lastName: true, phone: true } }, items: { select: { name: true, quantity: true } }, payments: { where: { status: "SUCCEEDED" }, take: 1 } },
   });
 
-  const header = ["شماره", "تاریخ", "ساعت", "مشتری", "موبایل", "گیرنده", "موبایل گیرنده", "استان", "شهر", "نشانی", "کد پستی", "اقلام", "جمع کالاها", "تخفیف", "هزینه ارسال", "مبلغ کل", "روش پرداخت", "وضعیت پرداخت", "روش ارسال", "شرکت حمل", "کد رهگیری", "وضعیت"];
+  const header = ["شماره", "تاریخ", "ساعت", "مشتری", "موبایل", "گیرنده", "موبایل گیرنده", "استان", "شهر", "نشانی", "کد پستی", "اقلام", "جمع کالاها (ریال)", "تخفیف (ریال)", "هزینه ارسال (ریال)", "مبلغ کل (ریال)", "روش پرداخت", "وضعیت پرداخت", "روش ارسال", "شرکت حمل", "کد رهگیری", "وضعیت"];
   const rows = orders.map((o) => {
     const t = tehranParts(o.createdAt);
     return [
@@ -42,10 +43,10 @@ export async function GET(req: Request) {
       o.fullAddress,
       o.postalCode,
       o.items.map((i) => `${i.name} ×${i.quantity}`).join(" / "),
-      o.subtotal,
-      o.discount,
-      o.shippingCollect ? "پس‌کرایه" : o.shippingCost,
-      o.total,
+      toRial(o.subtotal),
+      toRial(o.discount),
+      o.shippingCollect ? "پس‌کرایه" : toRial(o.shippingCost),
+      toRial(o.total),
       o.paymentMethod === "ONLINE" ? "آنلاین" : "در محل",
       o.payments.length ? "پرداخت‌شده" : "پرداخت‌نشده",
       shipping.methods[o.shippingMethod].title,

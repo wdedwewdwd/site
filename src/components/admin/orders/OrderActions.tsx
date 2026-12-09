@@ -79,7 +79,7 @@ export function OrderActions(props: Props) {
               <Banknote className="size-5 shrink-0" aria-hidden />
               <span className="flex flex-col">
                 <span className="text-sm font-extrabold">ثبت دریافت وجه در محل</span>
-                <span className="text-[11px]">وقتی مأمور ارسال مبلغ {props.total} تومان را دریافت کرد.</span>
+                <span className="text-[11px]">وقتی مأمور ارسال مبلغ {props.total} ریال را دریافت کرد.</span>
               </span>
             </button>
           )}
@@ -146,7 +146,7 @@ function ActionForm({ action, orderId, carrier, trackingCode, paymentMethod, has
         <label className="flex items-start gap-2 rounded-xl border border-success/40 bg-success-soft p-3 text-sm text-success">
           <input type="checkbox" name="codCollected" defaultChecked className="mt-0.5 size-4 shrink-0 accent-brand" />
           <span>
-            <b>مبلغ {total} تومان در محل دریافت شد</b>
+            <b>مبلغ {total} ریال در محل دریافت شد</b>
             <span className="block text-[11px]">پرداخت این سفارش هم‌زمان ثبت می‌شود. اگر هنوز پول را نگرفته‌اید، تیک را بردارید.</span>
           </span>
         </label>
@@ -179,7 +179,7 @@ function CodForm({ orderId, total, onDone }: { orderId: string; total: string; o
   return (
     <form onSubmit={keepValuesOnSubmit(formAction)} className="flex flex-col gap-4">
       <input type="hidden" name="orderId" value={orderId} />
-      <p className="text-sm">مبلغ دریافتی: <b>{total} تومان</b></p>
+      <p className="text-sm">مبلغ دریافتی: <b>{total} ریال</b></p>
       <div>
         <label htmlFor="cod-ref" className="label">شماره پیگیری کارتخوان (اختیاری)</label>
         <input id="cod-ref" name="reference" maxLength={80} dir="ltr" className="input" />

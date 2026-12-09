@@ -1,7 +1,7 @@
 import "server-only";
 import path from "node:path";
 import sharp from "sharp";
-import { faDigits, toman } from "./format";
+import { faDigits, rial } from "./format";
 import type { Invoice, InvoiceLine, InvoiceTone } from "./invoice";
 import { A4, baselineOffset, PdfDocument, type PdfImage, type PdfPage, type TextStyle } from "./pdf";
 
@@ -168,8 +168,8 @@ const COLUMNS = [
   { title: "شرح کالا", width: 0 }, // the rest
   { title: "کد کالا", width: 92 },
   { title: "تعداد", width: 34 },
-  { title: "مبلغ واحد (تومان)", width: 80 },
-  { title: "مبلغ کل (تومان)", width: 86 },
+  { title: "مبلغ واحد (ریال)", width: 80 },
+  { title: "مبلغ کل (ریال)", width: 86 },
 ];
 COLUMNS[1].width = CW - COLUMNS.reduce((s, c) => s + c.width, 0);
 /** Right edge of each column. */
@@ -257,8 +257,8 @@ export async function renderInvoicePdf(inv: Invoice) {
     const skuTop = y + (height - sku.length * ROW_LINE) / 2;
     sku.forEach((line, k) => page.text(line, centre(2), mid(skuTop + k * ROW_LINE, ROW_LINE, ROW.size), { ...ROW, dir: "ltr", color: C.ink, align: "center" }));
     page.text(faDigits(item.quantity), centre(3), middle, { ...ROW, color: C.ink, align: "center" });
-    page.text(toman(item.unitPrice), centre(4), middle, { ...ROW, color: C.ink, align: "center" });
-    page.text(toman(item.total), centre(5), middle, { font: "bold", size: 9, color: C.ink, align: "center" });
+    page.text(rial(item.unitPrice), centre(4), middle, { ...ROW, color: C.ink, align: "center" });
+    page.text(rial(item.total), centre(5), middle, { font: "bold", size: 9, color: C.ink, align: "center" });
     y += height;
   });
   tableFrame(page, tableTop, y);

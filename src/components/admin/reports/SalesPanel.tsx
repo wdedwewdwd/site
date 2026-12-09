@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ColumnChart } from "./ColumnChart";
+import { rial, toRial } from "@/lib/format";
 import { compactNumber } from "./format";
 
 type Point = { key: string; label: string; fullLabel: string; revenue: number; orders: number; items: number };
@@ -24,7 +25,7 @@ export function SalesPanel({ series, granularityLabel }: { series: Point[]; gran
           </h2>
           {best && best.revenue > 0 && (
             <p className="text-xs text-muted">
-              بیشترین فروش: <b className="text-ink">{best.fullLabel}</b> با {compactNumber(best.revenue)} تومان
+              بیشترین فروش: <b className="text-ink">{best.fullLabel}</b> با {compactNumber(toRial(best.revenue))} ریال
             </p>
           )}
         </div>
@@ -57,7 +58,7 @@ export function SalesPanel({ series, granularityLabel }: { series: Point[]; gran
           data={series.map((s) => ({
             label: s.label,
             fullLabel: s.fullLabel,
-            value: metric === "revenue" ? s.revenue : s.orders,
+            value: metric === "revenue" ? toRial(s.revenue) : s.orders,
             details:
               metric === "revenue"
                 ? [
@@ -65,11 +66,11 @@ export function SalesPanel({ series, granularityLabel }: { series: Point[]; gran
                     { label: "قطعه فروخته‌شده", value: num(s.items) },
                   ]
                 : [
-                    { label: "مبلغ فروش", value: `${num(s.revenue)} تومان` },
+                    { label: "مبلغ فروش", value: `${rial(s.revenue)} ریال` },
                     { label: "قطعه فروخته‌شده", value: num(s.items) },
                   ],
           }))}
-          formatValue={(v) => (metric === "revenue" ? `${num(v)} تومان` : `${num(v)} سفارش`)}
+          formatValue={(v) => (metric === "revenue" ? `${num(v)} ریال` : `${num(v)} سفارش`)}
         />
       )}
 
@@ -85,7 +86,7 @@ export function SalesPanel({ series, granularityLabel }: { series: Point[]; gran
                   <th className="px-3 py-2 text-right font-bold">بازه</th>
                   <th className="px-3 py-2 text-right font-bold">سفارش</th>
                   <th className="px-3 py-2 text-right font-bold">قطعه</th>
-                  <th className="px-3 py-2 text-right font-bold">مبلغ فروش (تومان)</th>
+                  <th className="px-3 py-2 text-right font-bold">مبلغ فروش (ریال)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line" style={{ fontVariantNumeric: "tabular-nums" }}>
@@ -94,7 +95,7 @@ export function SalesPanel({ series, granularityLabel }: { series: Point[]; gran
                     <td className="px-3 py-2">{s.fullLabel}</td>
                     <td className="px-3 py-2">{num(s.orders)}</td>
                     <td className="px-3 py-2">{num(s.items)}</td>
-                    <td className="px-3 py-2 font-bold">{num(s.revenue)}</td>
+                    <td className="px-3 py-2 font-bold">{rial(s.revenue)}</td>
                   </tr>
                 ))}
               </tbody>

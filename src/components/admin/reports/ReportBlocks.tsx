@@ -57,13 +57,13 @@ export function BarList({
   title,
   rows,
   empty = "داده‌ای وجود ندارد.",
-  unit = "تومان",
+  unit = "ریال",
   hint,
 }: {
   title: string;
   rows: { key: string; label: string; value: number; secondary?: string }[];
   empty?: string;
-  /** What the values count, e.g. "تومان" or "ورود". */
+  /** What the values count, e.g. "ریال" or "ورود". */
   unit?: string;
   hint?: string;
 }) {

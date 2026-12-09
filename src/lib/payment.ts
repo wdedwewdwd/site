@@ -1,4 +1,5 @@
 import "server-only";
+import { toRial } from "./format";
 import { env, isProd } from "./env";
 import { randomToken } from "./crypto";
 import { environmentZarinpalConfig, getPaymentSettings, readSavedZarinpalConfig, type ZarinpalConfig } from "./payment-settings";
@@ -33,7 +34,7 @@ type PaymentRequest = {
 
 async function requestZarinpalPayment(config: ZarinpalConfig, opts: PaymentRequest) {
   const json = await zarinpalCall(config, "request", {
-    amount: opts.amountToman * 10,
+    amount: toRial(opts.amountToman),
     currency: "IRR",
     callback_url: paymentCallbackUrl(),
     description: opts.description,
@@ -82,7 +83,7 @@ export async function verifyPayment(payment: { gateway: string; gatewayConfigKey
 
   const config = payment.gatewayConfigKey ? await readSavedZarinpalConfig(payment.gatewayConfigKey) : environmentZarinpalConfig();
   if (!config) return { ok: false, retryable: true };
-  const json = await zarinpalCall(config, "verify", { amount: payment.amount * 10, authority: payment.authority }).catch(() => null);
+  const json = await zarinpalCall(config, "verify", { amount: toRial(payment.amount), authority: payment.authority }).catch(() => null);
   const data = json?.data;
   // 100 = verified now, 101 = already verified earlier (idempotent retry).
   if (data?.code === 100 || data?.code === 101) {

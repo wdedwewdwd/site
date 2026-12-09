@@ -1,4 +1,4 @@
-import { toman } from "@/lib/format";
+import { rial } from "@/lib/format";
 
 /** `text` replaces the amount (e.g. «رایگان» or «پس‌کرایه» for shipping). */
 export function SummaryRow({ label, value, tone, strong, text }: { label: string; value: number; tone?: "red" | "green"; strong?: boolean; text?: string }) {
@@ -10,7 +10,7 @@ export function SummaryRow({ label, value, tone, strong, text }: { label: string
         {text ?? (
           <>
             {tone === "red" && value > 0 ? "−" : ""}
-            {toman(value)} <span className="text-[11px] font-normal text-muted">تومان</span>
+            {rial(value)} <span className="text-[11px] font-normal text-muted">ریال</span>
           </>
         )}
       </dd>

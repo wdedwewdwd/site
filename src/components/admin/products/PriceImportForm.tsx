@@ -5,7 +5,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, FileSpreadsheet, LoaderCircle, Upload } from "lucide-react";
 import { priceImportAction, type PriceImportState } from "@/app/actions/admin/price-import";
 import { keepValuesOnSubmit } from "@/components/ui/keepValuesOnSubmit";
-import { faDigits, toman } from "@/lib/format";
+import { faDigits, rial } from "@/lib/format";
 
 /** Upload → preview of every price change (and skipped rows) → apply. The same file is sent again to apply. */
 export function PriceImportForm() {
@@ -88,7 +88,7 @@ export function PriceImportForm() {
 
           {preview.changes.length > 0 ? (
             <section className="card overflow-hidden">
-              <h2 className="border-b border-line px-4 py-3 text-sm font-extrabold">تغییرات قیمت (تومان)</h2>
+              <h2 className="border-b border-line px-4 py-3 text-sm font-extrabold">تغییرات قیمت (ریال)</h2>
               <div className="max-h-[28rem] overflow-auto">
                 <table className="w-full text-[13px]">
                   <thead className="sticky top-0 bg-canvas text-muted">
@@ -105,8 +105,8 @@ export function PriceImportForm() {
                           <span className="block font-bold">{c.name}</span>
                           <bdi className="text-[11px] text-muted" dir="ltr">{faDigits(c.sku)}</bdi>
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-muted line-through">{toman(c.from)}</td>
-                        <td className="whitespace-nowrap px-3 py-2.5 font-black text-success">{toman(c.to)}</td>
+                        <td className="whitespace-nowrap px-3 py-2.5 text-muted line-through">{rial(c.from)}</td>
+                        <td className="whitespace-nowrap px-3 py-2.5 font-black text-success">{rial(c.to)}</td>
                       </tr>
                     ))}
                   </tbody>

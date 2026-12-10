@@ -7,7 +7,8 @@ const torobKey = createPublicKey(`-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEAt6Mu4T0pBORY11W+QeM35UsmLO3vsf+6yKpFDEImFk0=
 -----END PUBLIC KEY-----`);
 
-const headerSchema = z.object({ alg: z.literal("EdDSA"), v: z.literal(1).optional() });
+// RFC 9864 names the same Ed25519 signature algorithm explicitly as Ed25519.
+const headerSchema = z.object({ alg: z.enum(["EdDSA", "Ed25519"]), v: z.unknown().optional() });
 const claimsSchema = z.object({ aud: z.string(), exp: z.number().int(), nbf: z.number().int() });
 
 /** Failures are safe to report: this function returns a fixed code, never token data. */
@@ -26,8 +27,14 @@ export function torobTokenStatus(headers: Headers, audience: string, key: KeyObj
     const sig = Buffer.from(signature, "base64url");
     if (sig.length !== 64 || !verify(null, Buffer.from(`${header}.${payload}`), key, sig)) return "invalid_signature";
     const heading = headerSchema.safeParse(JSON.parse(Buffer.from(header, "base64url").toString("utf8")));
-    if (!heading.success) return "invalid_token_header";
-    if (!version && !pdfVersion && heading.data.v !== 1) return "missing_version";
+    if (!heading.success) return "invalid_token_algorithm";
+    // The request's explicit version selects the API token format. The JWT's
+    // custom v field is only a fallback when neither HTTP version header is sent.
+    if (version === null && pdfVersion === null) {
+      const signedVersion = heading.data.v;
+      if (signedVersion === undefined) return "missing_version";
+      if (signedVersion !== 1 && signedVersion !== "1") return "unsupported_token_version";
+    }
 
     const claims = claimsSchema.safeParse(JSON.parse(Buffer.from(payload, "base64url").toString("utf8")));
     if (!claims.success) return "invalid_claims";

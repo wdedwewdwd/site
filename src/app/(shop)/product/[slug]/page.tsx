@@ -5,6 +5,7 @@ import { BadgeCheck, Bell, Star } from "lucide-react";
 import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth/session";
 import { productCardSelect } from "@/lib/catalog";
+import { splitProductSpecs } from "@/lib/product-specs";
 import { faDigits, rating, rial, toRial } from "@/lib/format";
 import { shopProductWhere } from "@/lib/settings";
 import { SITE } from "@/lib/shop";
@@ -61,12 +62,13 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
     : false;
 
   const inStock = product.stock > 0;
+  const { englishTitle, specs: technicalSpecs } = splitProductSpecs(product.specs);
   const specs: { label: string; value: string }[] = [
     ...(product.oemCode ? [{ label: "کد فنی (OEM)", value: product.oemCode }] : []),
     ...(product.weightGrams ? [{ label: "وزن بسته", value: `${faDigits((product.weightGrams / 1000).toFixed(1))} کیلوگرم` }] : []),
     ...(product.warranty ? [{ label: "ضمانت", value: product.warranty }] : []),
     ...(product.madeIn ? [{ label: "کشور سازنده", value: product.madeIn }] : []),
-    ...((Array.isArray(product.specs) ? product.specs : []) as { label: string; value: string }[]),
+    ...technicalSpecs,
   ];
 
   return (
@@ -76,6 +78,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
           "@context": "https://schema.org",
           "@type": "Product",
           name: product.name,
+          alternateName: englishTitle || undefined,
           sku: product.sku,
           mpn: product.oemCode ?? undefined,
           brand: product.brand ? { "@type": "Brand", name: product.brand.latin ?? product.brand.name } : undefined,
@@ -117,7 +120,14 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
                 <BadgeCheck className="size-3.5" /> اصلی ۱۰۰٪ تضمین شده
               </span>
             </div>
-            <h1 className="text-xl font-black leading-relaxed md:text-2xl">{product.name}</h1>
+            <div className="min-w-0 [overflow-wrap:anywhere]">
+              <h1 className="text-xl font-black leading-relaxed md:text-2xl">{product.name}</h1>
+              {englishTitle && (
+                <p dir="ltr" lang="en" className="mt-1 text-right text-sm leading-6 text-muted">
+                  {englishTitle}
+                </p>
+              )}
+            </div>
             <p className="flex items-center gap-1.5 text-sm">
               {product.ratingCount > 0 ? (
                 <a href="#reviews" className="flex items-center gap-1.5 hover:text-brand">

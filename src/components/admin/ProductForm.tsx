@@ -5,6 +5,7 @@ import { useActionState, useTransition } from "react";
 import { LoaderCircle } from "lucide-react";
 import { saveProduct, type ProductFormState } from "@/app/actions/admin/products";
 import { Field } from "@/components/ui/Field";
+import { splitProductSpecs } from "@/lib/product-specs";
 import { BrandManager, type BrandRow } from "./BrandManager";
 import { CarModelManager, type CarRow } from "./CarModelManager";
 import { ProductPriceFields } from "./ProductPriceFields";
@@ -27,7 +28,8 @@ export function ProductForm({ product, categories, brands, cars, back = "" }: { 
     start(() => action(formData));
   };
   const e = state?.errors ?? {};
-  const specs = Array.isArray(product?.specs) ? (product.specs as { label: string; value: string }[]).map((s) => `${s.label}: ${s.value}`).join("\n") : "";
+  const { englishTitle, specs: technicalSpecs } = splitProductSpecs(product?.specs);
+  const specs = technicalSpecs.map((s) => `${s.label}: ${s.value}`).join("\n");
   const fits = new Set(product?.fitments.map((f) => f.carModelId));
 
   return (
@@ -46,9 +48,20 @@ export function ProductForm({ product, categories, brands, cars, back = "" }: { 
             defaultValue={product?.name}
             error={e.name}
             className="md:col-span-2"
-            placeholder="مثلاً: لنت ترمز جلو پژو ۲۰۶ تیپ ۵ بوش"
-            hint="نام کامل شامل نوع قطعه، خودرو و برند؛ مشتری با همین کلمات جستجو می‌کند."
+            placeholder="لنت ترمز دیسکی چرخ جلو مناسب پژو ۲۰۶ تیپ ۵"
+            hint="نوع قطعه، مدل خودرو و مشخصات متمایزکننده را بنویسید."
             required
+          />
+          <Field
+            label="عنوان انگلیسی"
+            name="englishTitle"
+            dir="ltr"
+            defaultValue={englishTitle}
+            maxLength={200}
+            error={e.englishTitle}
+            className="md:col-span-2"
+            placeholder="Front Disc Brake Pads for Peugeot 206 Type 5"
+            hint="این عنوان زیر نام فارسی محصول نمایش داده می‌شود و به ترب ارسال می‌شود."
           />
           <Field
             label="کد کالا (SKU)"

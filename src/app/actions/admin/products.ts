@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/auth/session";
 import { audit } from "@/lib/audit";
 import { productListQuery } from "@/lib/admin-products";
+import { ENGLISH_TITLE_LABEL, splitProductSpecs } from "@/lib/product-specs";
 import { faDigits, fromRial, RIALS_PER_TOMAN, toRial } from "@/lib/format";
 import { PRODUCT_PRICE_MAX, PRODUCT_PRICE_MIN } from "@/lib/product-price";
 import { saveProductImage, UPLOAD_DIR } from "@/lib/uploads";
@@ -41,6 +42,7 @@ const optionalMoney = (label: string) =>
 const productSchema = z
   .object({
     name: text(160, 3),
+    englishTitle: text(200, 0).optional(),
     // Optional: generated automatically when left empty.
     sku: z
       .string()
@@ -122,6 +124,10 @@ export async function saveProduct(_: ProductFormState, formData: FormData): Prom
     return { ok: false, errors: { sku: "این کد کالا برای محصول دیگری ثبت شده است" } };
   }
 
+  const { englishTitle, specs } = splitProductSpecs(parseSpecs(d.specs));
+  const title = d.englishTitle ?? englishTitle;
+  if (title) specs.push({ label: ENGLISH_TITLE_LABEL, value: title });
+
   const data = {
     name: d.name,
     slug,
@@ -137,7 +143,7 @@ export async function saveProduct(_: ProductFormState, formData: FormData): Prom
     madeIn: d.madeIn || null,
     weightGrams: d.weightGrams,
     description: d.description || null,
-    specs: parseSpecs(d.specs),
+    specs,
     isActive: d.isActive === "on",
     isFeatured: d.isFeatured === "on",
   };

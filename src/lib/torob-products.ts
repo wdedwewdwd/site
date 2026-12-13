@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "./db";
+import { splitProductSpecs } from "./product-specs";
 import { shopProductWhere } from "./settings";
 
 const PAGE_SIZE = 100;
@@ -34,11 +35,10 @@ const select = {
 } satisfies Prisma.ProductSelect;
 
 type Product = Prisma.ProductGetPayload<{ select: typeof select }>;
-const specSchema = z.array(z.object({ label: z.string(), value: z.string() }));
 
 function productDetails(p: Product, site: URL) {
-  const spec = specSchema.safeParse(p.specs);
-  const attributes = Object.fromEntries((spec.success ? spec.data : []).map(({ label, value }) => [label, value]));
+  const { englishTitle, specs } = splitProductSpecs(p.specs);
+  const attributes = Object.fromEntries(specs.map(({ label, value }) => [label, value]));
   const available = p.stock > 0 && p.price > 0;
   const images = p.images.flatMap(({ url }) => {
     try {
@@ -53,6 +53,7 @@ function productDetails(p: Product, site: URL) {
     page_unique: p.id,
     page_url: new URL(`/product/${p.slug}`, site).href,
     title: p.name.slice(0, 500),
+    subtitle: englishTitle.slice(0, 500) || undefined,
     // Torob expects toman even though our shop displays rial.
     current_price: available ? p.price : 0,
     old_price: available && p.compareAtPrice !== null && p.compareAtPrice > p.price ? p.compareAtPrice : null,

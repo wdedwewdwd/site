@@ -1,7 +1,16 @@
 import "server-only";
 import { db } from "./db";
+import { splitProductSpecs } from "./product-specs";
 import { buildIndex, search, type IndexedDoc, type SearchResult } from "./search";
 import { hideOutOfStock } from "./settings";
+
+function productSearchTerms(raw: unknown) {
+  const { englishTitle, specs } = splitProductSpecs(raw);
+  const terms = specs
+    .filter(({ label }) => label === "سیستم انژکتور" || label === "مدل" || label === "نوع قطعه")
+    .map(({ value }) => value);
+  return [englishTitle, ...terms];
+}
 
 /** Rebuilt at most this often, so product edits show up in search within a few seconds. */
 const TTL_MS = 30_000;
@@ -14,6 +23,7 @@ async function load(): Promise<IndexedDoc[]> {
     select: {
       id: true,
       name: true,
+      specs: true,
       sku: true,
       oemCode: true,
       stock: true,
@@ -28,6 +38,7 @@ async function load(): Promise<IndexedDoc[]> {
       id: p.id,
       name: p.name,
       related: [
+        ...productSearchTerms(p.specs),
         p.brand?.name ?? "",
         p.brand?.latin ?? "",
         p.category.name,

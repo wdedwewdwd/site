@@ -61,7 +61,7 @@ export function ProductCard({ product, compact = false }: { product: ProductCard
             </span>
           )}
         </div>
-        <h3 className="line-clamp-2 min-h-[44px] text-[13px] font-extrabold leading-[22px] md:text-sm">
+        <h3 className="min-h-[44px] text-[13px] font-extrabold leading-[22px] [overflow-wrap:anywhere] md:text-sm">
           <Link href={href} className="after:absolute after:inset-0 after:content-['']">
             {product.name}
           </Link>

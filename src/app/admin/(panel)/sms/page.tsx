@@ -1,9 +1,14 @@
 import { Suspense } from "react";
+import Link from "next/link";
+import { db } from "@/lib/db";
+import { retryOrderSmsAction } from "@/app/actions/admin/sms";
+import { getOrderSmsSettings } from "@/lib/order-sms";
+import { OrderSmsForm } from "@/components/admin/OrderSmsForm";
 import { requireStaff } from "@/lib/auth/session";
 import { env } from "@/lib/env";
 import { accessibleLines, accountBalance } from "@/lib/iranpayamak";
 import { getSmsConfig } from "@/lib/sms-settings";
-import { faDigits, toman } from "@/lib/format";
+import { faDateTime, faDigits, maskPhone, toman } from "@/lib/format";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { HelpBox } from "@/components/admin/HelpBox";
 import { SmsSettingsForm } from "@/components/admin/SmsSettingsForm";
@@ -33,14 +38,66 @@ async function AccountInfo() {
   );
 }
 
+const deliveryLabels: Record<string, string> = {
+  queued: "در صف",
+  sending: "در حال ارسال",
+  accepted: "پذیرفته‌شده در فراز",
+  failed: "ناموفق",
+  skipped: "لغو به‌دلیل تغییر گیرنده، تنظیمات یا سفارش",
+  unknown: "نامشخص، گزارش فراز را بررسی کنید",
+};
+
+async function OrderSmsHistory() {
+  const rows = await db.orderSms.findMany({
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 30,
+    include: { order: { select: { number: true } } },
+  });
+  return (
+    <section className="card scroll-mt-24 p-4 sm:p-6" id="sms-history">
+      <h2 className="text-lg font-black">گزارش پیامک‌های سفارش</h2>
+      <p className="mt-1 text-xs leading-6 text-muted">
+        {rows.length ? "۳۰ پیام اخیر را اینجا می‌بینید. پذیرش درخواست در فراز، تحویل به گوشی را تضمین نمی‌کند. برای دیدن آخرین وضعیت، صفحه را تازه کنید." : "هنوز پیامکی برای سفارش‌ها ثبت نشده است."}
+      </p>
+      <ul className="divide-y divide-line">
+        {rows.map(row => (
+          <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 py-4 text-xs">
+            <div className="flex flex-col gap-2">
+              <Link className="font-bold hover:text-brand" href={`/admin/orders/${row.order.number}`}>سفارش {faDigits(row.order.number)}</Link>
+              <span>{row.audience === "admin" ? "مدیر" : "مشتری"} <bdi dir="ltr">{maskPhone(row.phone)}</bdi></span>
+              <time className="text-muted">{faDateTime(row.updatedAt)}</time>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={`rounded-lg px-3 py-2 font-bold ${row.status === "accepted" ? "bg-success-soft text-success" : ["failed", "unknown"].includes(row.status) ? "bg-brand-soft text-brand" : "bg-canvas"}`}>
+                {deliveryLabels[row.status] ?? deliveryLabels.unknown}
+              </span>
+              {row.status === "failed" && (
+                <form action={retryOrderSmsAction}>
+                  <input type="hidden" name="id" value={row.id} />
+                  <button className="btn-ghost py-2 text-xs">تلاش دوباره</button>
+                </form>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export default async function SmsSettingsPage() {
   const admin = await requireStaff(["ADMIN"]);
-  const config = await getSmsConfig();
+  const [config, orderSettings] = await Promise.all([getSmsConfig(), getOrderSmsSettings()]);
   const fallback = env.SMS_PROVIDER === "console" ? "کدهای ورود فعلاً فقط در گزارش سرور ثبت می‌شوند و برای مشتری پیامک نمی‌شوند." : "کدهای ورود فعلاً با تنظیمات سرور (کاوه‌نگار) فرستاده می‌شوند.";
 
   return (
     <>
-      <PageHeader title="سامانه پیامک (ورود با کد)" />
+      <PageHeader title="سامانه پیامک" />
+      <nav className="mb-5 flex flex-wrap gap-2" aria-label="بخش‌های سامانه پیامک">
+        <a href="#order-sms" className="btn-primary py-2 text-sm">پیامک سفارش‌ها</a>
+        <a href="#sms-history" className="btn-ghost py-2 text-sm">گزارش ارسال</a>
+        <a href="#login-sms" className="btn-ghost py-2 text-sm">اتصال و کد ورود</a>
+      </nav>
+      <h2 id="login-sms" className="mb-4 scroll-mt-24 text-lg font-black">اتصال به فراز و کد ورود</h2>
       <HelpBox
         open={!config.active}
         items={[
@@ -71,6 +128,10 @@ export default async function SmsSettingsPage() {
           ) : null
         }
       />
+      <div className="mt-6 flex max-w-3xl flex-col gap-6">
+        <OrderSmsForm initial={orderSettings} />
+        <OrderSmsHistory />
+      </div>
     </>
   );
 }

@@ -9,7 +9,7 @@ import { env } from "./env";
 
 const BASE = env.IRANPAYAMAK_BASE_URL?.replace(/\/$/, "") ?? "https://api.iranpayamak.com";
 
-export type IpResult<T> = { ok: true; data: T } | { ok: false; error: string };
+export type IpResult<T> = { ok: true; data: T } | { ok: false; error: string; uncertain?: boolean };
 
 /** Turns the provider's message field (string, list or object) into one readable line. */
 function messageOf(body: unknown): string {
@@ -22,7 +22,7 @@ function messageOf(body: unknown): string {
   return "";
 }
 
-async function call(apiKey: string, method: "GET" | "POST", path: string, body?: unknown): Promise<IpResult<unknown>> {
+async function call(apiKey: string, method: "GET" | "POST", path: string, body?: unknown, requireConfirmation = false): Promise<IpResult<unknown>> {
   let res: Response;
   try {
     res = await fetch(BASE + path, {
@@ -33,27 +33,28 @@ async function call(apiKey: string, method: "GET" | "POST", path: string, body?:
       cache: "no-store",
     });
   } catch (e) {
-    return { ok: false, error: e instanceof Error && e.name === "TimeoutError" ? "سامانه پیامک پاسخ نداد (۱۰ ثانیه)." : "اتصال به سامانه پیامک برقرار نشد." };
+    return { ok: false, uncertain: true, error: e instanceof Error && e.name === "TimeoutError" ? "سامانه پیامک پاسخ نداد (۱۰ ثانیه)." : "اتصال به سامانه پیامک برقرار نشد." };
   }
   const json: unknown = await res.json().catch(() => null);
   const status = json && typeof json === "object" ? (json as { status?: unknown }).status : undefined;
   if (res.status === 401 || res.status === 403) return { ok: false, error: "کلید API پذیرفته نشد؛ آن را از بخش «وب‌سرویس» پنل دوباره کپی کنید." };
   if (!res.ok || status === "error") {
     const msg = messageOf(json);
-    return { ok: false, error: `خطای سامانه پیامک (${res.status})${msg ? `: ${msg.slice(0, 200)}` : ""}` };
+    return { ok: false, uncertain: res.status >= 500 || res.status === 408, error: `خطای سامانه پیامک (${res.status})${msg ? `: ${msg.slice(0, 200)}` : ""}` };
   }
+  if (requireConfirmation && status !== "success") return { ok: false, uncertain: true, error: "پاسخ سامانه پیامک قابل تأیید نیست." };
   return { ok: true, data: json && typeof json === "object" ? (json as { data?: unknown }).data : null };
 }
 
 /** Sends an approved pattern (e.g. the login code) to one mobile number (format 09xxxxxxxxx). */
-export async function sendPattern(apiKey: string, p: { pattern: string; variable: string; value: string; line: string; phone: string }): Promise<IpResult<null>> {
+export async function sendPattern(apiKey: string, p: { pattern: string; variable: string; value: string; line: string; phone: string; requireConfirmation?: boolean }): Promise<IpResult<null>> {
   const r = await call(apiKey, "POST", "/ws/v1/sms/pattern", {
     code: p.pattern,
     attributes: { [p.variable]: p.value },
     recipient: p.phone,
     line_number: p.line,
     number_format: "english",
-  });
+  }, p.requireConfirmation);
   return r.ok ? { ok: true, data: null } : r;
 }
 

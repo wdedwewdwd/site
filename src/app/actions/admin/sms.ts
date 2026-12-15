@@ -9,7 +9,10 @@ import { maskPhone } from "@/lib/format";
 import { sendPattern } from "@/lib/iranpayamak";
 import { rateLimit } from "@/lib/rate-limit";
 import { configFingerprint, getSmsConfig, saveSmsSettings, setSmsFlag } from "@/lib/sms-settings";
-import { OTP_LENGTH, phoneSchema, toEnDigits } from "@/lib/validation";
+import { idSchema, OTP_LENGTH, phoneSchema, toEnDigits } from "@/lib/validation";
+import { dispatchOrderSms, getOrderSmsSettings, ORDER_SMS_KEY, orderSmsSchema } from "@/lib/order-sms";
+import { db } from "@/lib/db";
+import { after } from "next/server";
 
 export type SmsFormState = { ok: boolean; message: string } | null;
 
@@ -35,6 +38,10 @@ export async function saveSmsSettingsAction(_: SmsFormState, formData: FormData)
   });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const d = parsed.data;
+  const orderSms = await getOrderSmsSettings();
+  if ([orderSms.admin.pattern, orderSms.customer.pattern].includes(d.pattern)) {
+    return { ok: false, message: "پترن ورود باید با پترن‌های سفارش متفاوت باشد." };
+  }
 
   const before = await getSmsConfig();
   if (!d.apiKey && !before.apiKey) return { ok: false, message: "کلید API را وارد کنید." };
@@ -80,4 +87,70 @@ export async function setSmsActiveAction(active: boolean): Promise<SmsFormState>
   await audit(admin.id, active ? "sms.activate" : "sms.deactivate", "Setting");
   revalidatePath("/admin/sms");
   return { ok: true, message: active ? "ورود با پیامک فعال شد؛ کدهای ورود مشتریان از این به بعد پیامک می‌شوند." : "ورود با پیامک خاموش شد." };
+}
+
+export async function saveOrderSmsAction(_: SmsFormState, data: FormData): Promise<SmsFormState> {
+  const admin = await requireStaff(["ADMIN"]);
+  const channel = (name: string) => ({
+    enabled: data.has(name),
+    pattern: data.get(name + "Pattern"),
+    variable: data.get(name + "Variable") || "order",
+  });
+  const parsed = orderSmsSchema.safeParse({
+    admin: channel("admin"), customer: channel("customer"), phones: data.getAll("phone"),
+  });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const settings = parsed.data;
+  const connection = await getSmsConfig();
+  if ((settings.admin.enabled || settings.customer.enabled) && (!connection.apiKey || !connection.line)) {
+    return { ok: false, message: "ابتدا کلید و خط ارسال را در بخش اتصال به فراز اس‌ام‌اس ذخیره کنید." };
+  }
+  if (connection.pattern && [settings.admin.pattern, settings.customer.pattern].includes(connection.pattern)) {
+    return { ok: false, message: "پترن ورود را برای سفارش استفاده نکنید. یک پترن مخصوص سفارش وارد کنید." };
+  }
+  const key = ORDER_SMS_KEY;
+  const value = JSON.stringify(settings);
+  await db.setting.upsert({ where: { key }, create: { key, value }, update: { value } });
+  await audit(admin.id, "settings.order_sms", "Setting", undefined, {
+    admin: settings.admin.enabled, customer: settings.customer.enabled, recipients: settings.phones.length,
+  });
+  revalidatePath("/admin/sms");
+  return { ok: true, message: "تنظیمات پیامک سفارش ذخیره شد." };
+}
+
+export async function testOrderSmsAction(_: SmsFormState, data: FormData): Promise<SmsFormState> {
+  const admin = await requireStaff(["ADMIN"]);
+  const audience = data.get("audience");
+  const phone = phoneSchema.safeParse(data.get("recipient"));
+  const settings = await getOrderSmsSettings();
+  if (!phone.success || !settings.phones.includes(phone.data) || (audience !== "admin" && audience !== "customer")) {
+    return { ok: false, message: "یکی از شماره‌های ذخیره‌شده را انتخاب کنید." };
+  }
+  const sms = await getSmsConfig();
+  const template = settings[audience];
+  if (!sms.apiKey || !sms.line || !template.pattern || sms.pattern === template.pattern) {
+    return { ok: false, message: "ابتدا اتصال و پترن مخصوص این پیامک را ذخیره کنید." };
+  }
+  const limit = await rateLimit(`sms:order-test:${admin.id}`, 10, 3600);
+  if (!limit.ok) return { ok: false, message: "سقف پیامک‌های آزمایشی این ساعت پر شده است." };
+  const result = await sendPattern(sms.apiKey, {
+    phone: phone.data, pattern: template.pattern, variable: template.variable, value: "0000", line: sms.line, requireConfirmation: true,
+  });
+  await audit(admin.id, "sms.order_test", "Setting", undefined, { audience, phone: maskPhone(phone.data), ok: result.ok });
+  return result.ok
+    ? { ok: true, message: "سامانه پیامک آزمایشی با شماره سفارش ۰۰۰۰ را پذیرفت." }
+    : { ok: false, message: result.error };
+}
+
+export async function retryOrderSmsAction(data: FormData) {
+  const admin = await requireStaff(["ADMIN"]);
+  const id = idSchema.parse(data.get("id"));
+  const job = await db.orderSms.findUnique({ where: { id }, select: { orderId: true } });
+  if (!job) return;
+  const retry = await db.orderSms.updateMany({ where: { id, status: "failed" }, data: { status: "queued" } });
+  if (retry.count) {
+    after(() => dispatchOrderSms(job.orderId));
+    await audit(admin.id, "sms.order_retry", "Order", job.orderId);
+  }
+  revalidatePath("/admin/sms");
 }

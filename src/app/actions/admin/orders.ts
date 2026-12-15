@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { dispatchOrderSms, queueOrderSms } from "@/lib/order-sms";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/auth/session";
@@ -73,7 +75,7 @@ export async function changeOrderStatus(_: OrderActionState, formData: FormData)
     .join(" | ") || null;
 
   try {
-    await db.$transaction(async (tx) => {
+    const queued = await db.$transaction(async (tx) => {
       // Optimistic concurrency: nobody else changed the status in the meantime.
       const res = await tx.order.updateMany({
         where: { id: order.id, status: from },
@@ -118,7 +120,9 @@ export async function changeOrderStatus(_: OrderActionState, formData: FormData)
           },
         });
       }
+      if (to === "PAID" && !order.paidAt) return queueOrderSms(tx, order.id);
     });
+    if (queued) after(() => dispatchOrderSms(order.id));
   } catch (e) {
     if (e instanceof OrderError) return { ok: false, message: e.message };
     throw e;

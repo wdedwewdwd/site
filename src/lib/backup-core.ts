@@ -15,7 +15,7 @@ export const BACKUP_FORMAT = 1;
 /** Restore order respects foreign keys (parents first). Names match Prisma models and SQL tables. */
 const TABLES = [
   "User", "Category", "Brand", "CarModel", "Product", "ProductImage", "ProductFitment", "Review", "WishlistItem",
-  "Cart", "CartItem", "Address", "DiscountCode", "Order", "OrderItem", "OrderEvent", "Payment",
+  "Cart", "CartItem", "Address", "DiscountCode", "Order", "OrderItem", "OrderEvent", "Payment", "OrderSms",
   "Notification", "Ticket", "TicketMessage", "ChatConversation", "ChatMessage", "Faq", "Setting", "AuditLog", "Banner",
 ] as const;
 type Table = (typeof TABLES)[number];
@@ -24,7 +24,7 @@ type Table = (typeof TABLES)[number];
  * Tables added after the first release. Older backups don't have them: such a table keeps its current rows
  * on restore (unless it depends on users, whose replacement empties it), and so do its images.
  */
-const OPTIONAL_TABLES = new Set<Table>(["ChatConversation", "ChatMessage", "Banner"]);
+const OPTIONAL_TABLES = new Set<Table>(["ChatConversation", "ChatMessage", "Banner", "OrderSms"]);
 
 /** Upload folders included in backups, and the table whose rows point at their files. */
 const UPLOAD_FOLDERS = ["products", "chat", "banners", "categories"] as const;
@@ -186,6 +186,8 @@ export async function restoreBackup(db: PrismaClient, uploadDir: string, zipByte
           const jsonCols = JSON_COLUMNS[table] ?? [];
           const rows = tables[table].map((row) => {
             const copy = { ...row };
+            // A restored backup may predate a successful send. Never replay those messages.
+            if (table === "OrderSms" && (copy.status === "queued" || copy.status === "sending")) copy.status = "unknown";
             for (const c of jsonCols) if (copy[c] === null || copy[c] === undefined) copy[c] = Prisma.DbNull;
             return copy;
           });

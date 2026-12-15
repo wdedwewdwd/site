@@ -321,9 +321,24 @@ model Order {
   items    OrderItem[]
   payments Payment[]
   events   OrderEvent[]
+  sms      OrderSms[]
 
   @@index([userId])
   @@index([status])
+}
+
+model OrderSms {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  audience  String
+  phone     String
+  status    String   @default("queued")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([orderId, audience, phone])
+  @@index([status, createdAt])
 }
 
 model OrderItem {

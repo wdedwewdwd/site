@@ -1,4 +1,5 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
+import { dispatchOrderSms, queueOrderSms } from "@/lib/order-sms";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { verifyPayment } from "@/lib/payment";
@@ -42,7 +43,7 @@ export async function GET(req: NextRequest) {
     return to(`${result}?status=failed`);
   }
 
-  await db.$transaction(async (tx) => {
+  const queued = await db.$transaction(async (tx) => {
     const won = await tx.payment.updateMany({
       where: { id: payment.id, status: "INITIATED" },
       data: { status: "SUCCEEDED", refId: verified.refId, cardPan: verified.cardPan, verifiedAt: new Date() },
@@ -52,7 +53,7 @@ export async function GET(req: NextRequest) {
     const order = payment.order;
     // Re-read inside the transaction: the order may have been auto-cancelled meanwhile.
     // FOR UPDATE serializes this with the auto-cancel job, which updates the same row.
-    const [current] = await tx.$queryRaw<{ status: OrderStatus }[]>`SELECT "status" FROM "Order" WHERE "id" = ${order.id} FOR UPDATE`;
+    const [current] = await tx.$queryRaw<{ status: OrderStatus; paidAt: Date | null }[]>`SELECT "status", "paidAt" FROM "Order" WHERE "id" = ${order.id} FOR UPDATE`;
     const late = current?.status === "CANCELLED";
     // Staff may already have confirmed the order by hand (e.g. card-to-card); never move it backwards.
     if (current && current.status !== "PENDING_PAYMENT" && !late) {
@@ -81,7 +82,9 @@ export async function GET(req: NextRequest) {
         href: `/profile/orders/${order.number}`,
       },
     });
+    if (!current.paidAt) return queueOrderSms(tx, order.id);
   });
 
+  if (queued) after(() => dispatchOrderSms(payment.order.id));
   return to(result);
 }

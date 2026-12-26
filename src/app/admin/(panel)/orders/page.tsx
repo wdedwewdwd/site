@@ -12,6 +12,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { HelpBox } from "@/components/admin/HelpBox";
 import { OrdersFilterBar } from "@/components/admin/orders/OrdersFilterBar";
+import { OrderChatButton } from "@/components/admin/orders/OrderChatButton";
 import { BULK_FORM, BulkPrintBar } from "@/components/admin/orders/BulkPrintBar";
 import type { OrderStatus } from "@/generated/prisma/client";
 
@@ -64,6 +65,7 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
   const filtered = !!(f.q || f.pay || f.noPostal || f.from || f.status);
   const rows = orders.map((o) => ({
     ...o,
+    chat: { orderId: o.id, number: o.number, phone: o.user.phone, name: [o.user.firstName, o.user.lastName].filter(Boolean).join(" ") || "خریدار" },
     customer: [o.user.firstName, o.user.lastName].filter(Boolean).join(" ") || o.receiverName,
     paid: o.payments.length > 0,
     waiting: NEEDS_ACTION.includes(o.status) ? waitingTime(o.createdAt) : null,
@@ -77,6 +79,7 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
           "کارهای روزانه در تب «نیاز به اقدام» است: سفارش‌های پرداخت‌شده و سفارش‌های در حال آماده‌سازی، قدیمی‌ترین بالا. عدد قرمز منو همین تعداد است.",
           "زیر هر سفارش منتظر، مدت انتظار نوشته شده؛ اگر بیش از یک روز شده باشد قرمز می‌شود.",
           "با کادر جستجو شماره سفارش، موبایل، نام مشتری یا گیرنده، کد رهگیری یا نام و کد کالا را پیدا کنید. بازه تاریخ شمسی و به وقت تهران است.",
+          "با آیکون گفتگو کنار شماره موبایل، برای خریدار پیام بفرستید. پاسخ او را در بخش «گفتگوی آنلاین» می‌بینید.",
           "«فقط بدون کد پستی» سفارش‌هایی را نشان می‌دهد که باید برای گرفتن کد پستی با مشتری تماس بگیرید.",
           "برای چاپ چند فاکتور و برچسب پستی با هم، سفارش‌ها را تیک بزنید و «چاپ فاکتور و برچسب» را بزنید؛ هر سفارش در یک صفحه جدا چاپ می‌شود. «خروجی اکسل» همه سفارش‌های فیلترشده را دانلود می‌کند.",
         ]}
@@ -127,7 +130,10 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
             </div>
             <p className="flex items-center justify-between gap-2">
               <b>{o.customer}</b>
-              <span className="text-[11px] text-muted" dir="ltr">{faDigits(o.user.phone)}</span>
+              <span className="flex shrink-0 items-center gap-1">
+                <span className="text-[11px] text-muted" dir="ltr">{faDigits(o.user.phone)}</span>
+                <OrderChatButton compact {...o.chat} />
+              </span>
             </p>
             <p className="flex items-center justify-between gap-2 text-muted">
               <span>{o.city}، {faDigits(o._count.items)} قلم</span>
@@ -172,7 +178,10 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
                 <td className="px-4 py-3 font-black"><Link href={`/admin/orders/${o.number}`} className="hover:text-brand">#{faDigits(o.number)}</Link></td>
                 <td className="px-4 py-3">
                   {o.customer}
-                  <span className="block text-[11px] text-muted" dir="ltr">{faDigits(o.user.phone)}</span>
+                  <span className="flex items-center gap-1">
+                    <span className="text-[11px] text-muted" dir="ltr">{faDigits(o.user.phone)}</span>
+                    <OrderChatButton compact {...o.chat} />
+                  </span>
                   {!o.postalCode && o.shippingMethod !== "PICKUP" && <span className="mt-1 inline-block rounded bg-warning-soft px-1.5 py-0.5 text-[10px] font-bold text-warning">بدون کد پستی</span>}
                 </td>
                 <td className="px-4 py-3 text-muted">{o.city}</td>

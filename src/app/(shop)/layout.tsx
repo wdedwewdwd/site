@@ -7,9 +7,10 @@ import { MobileFooterGate, NavigationTracker } from "@/components/layout/navigat
 import { ChatWidget } from "@/components/chat/ChatWidget";
 import { getCartCount } from "@/lib/cart";
 import { getContact } from "@/lib/settings";
+import { getUser } from "@/lib/auth/session";
 
 export default async function ShopLayout({ children }: { children: React.ReactNode }) {
-  const [cartCount, contact] = await Promise.all([getCartCount(), getContact()]);
+  const [cartCount, contact, user] = await Promise.all([getCartCount(), getContact(), getUser()]);
   const support = {
     phone: contact.phone,
     phoneDisplay: contact.phoneDisplay,
@@ -43,7 +44,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
       </MobileFooterGate>
       <BottomNav cartCount={cartCount} />
       <Suspense fallback={null}>
-        <ChatWidget support={support} />
+        <ChatWidget key={user?.id ?? "guest"} signedIn={!!user} support={support} />
       </Suspense>
       <Toaster />
       <NavigationTracker />

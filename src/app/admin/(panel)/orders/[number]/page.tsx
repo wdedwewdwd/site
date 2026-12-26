@@ -14,6 +14,7 @@ import { SummaryRow } from "@/components/cart/SummaryRow";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { HelpBox } from "@/components/admin/HelpBox";
 import { OrderActions } from "@/components/admin/orders/OrderActions";
+import { OrderChatButton } from "@/components/admin/orders/OrderChatButton";
 import { AdminNoteForm, ShippingEditButton } from "@/components/admin/orders/OrderSideForms";
 import { CopyButton } from "@/components/ui/CopyButton";
 
@@ -144,12 +145,13 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
             <section className="card flex flex-col gap-3 p-5 text-[13px]" aria-labelledby="customer">
               <h2 id="customer" className="flex items-center gap-2 text-base font-black"><UserRound className="size-5 text-muted" /> مشتری</h2>
               <p className="text-sm font-bold">{customerName}</p>
-              <p className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <span dir="ltr">{faDigits(order.user.phone)}</span>
                 <a href={`tel:${order.user.phone}`} className="flex items-center gap-1 rounded-lg bg-success-soft px-2.5 py-1 text-xs font-bold text-success">
                   <Phone className="size-3.5" /> تماس
                 </a>
-              </p>
+                <OrderChatButton orderId={order.id} number={order.number} phone={order.user.phone} name={customerName} />
+              </div>
               {order.user.nationalCode && <p>کد ملی: {faDigits(order.user.nationalCode)}</p>}
               <p className="text-muted">
                 {faDigits(customerStats._count)} سفارش موفق · مجموع خرید {rial(customerStats._sum.total ?? 0)} ریال

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, Clock, Headset, Phone, X } from "lucide-react";
 import { markChatRead, sendChatMessage } from "@/app/actions/chat";
 import { SITE } from "@/lib/shop";
@@ -44,9 +44,11 @@ const TOPICS = ["استعلام قیمت و موجودی قطعه", "مشاور�
  * The floating "پشتیبانی" button (a menu of ways to reach support: phone, live chat, Instagram,
  * WhatsApp) and the live chat window it can open.
  */
-export function ChatWidget({ support }: { support: SupportContact }) {
+export function ChatWidget({ support, signedIn }: { support: SupportContact; signedIn: boolean }) {
+  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const chatLink = searchParams.get("chat") === "1" ? pathname + "?" + searchParams.toString() : "";
   const [open, setOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRoot = useRef<HTMLDivElement>(null);
@@ -68,18 +70,21 @@ export function ChatWidget({ support }: { support: SupportContact }) {
     loading.current = true;
     try {
       const res = await fetch("/api/chat", { cache: "no-store" });
-      if (!res.ok) return;
+      if (!res.ok) throw new Error("Chat unavailable");
       const data: CustomerChatSnapshot = await res.json();
+      setError(null);
       setSnapshot(data);
       setMessages(data.messages);
       setState(data.conversation);
       setNeedsContact(!data.me.loggedIn && !data.conversation);
-      if (data.conversation?.unread) setPreview(data.messages.findLast((m) => m.fromStaff && !m.system) ?? null);
+      setPreview(data.conversation?.unread ? data.messages.findLast((m) => m.fromStaff && !m.system) ?? null : null);
       if (data.conversation) {
         writeFlag();
         const since = data.messages.at(-1)?.createdAt ?? new Date().toISOString();
         setStreamUrl(`/api/chat/stream?since=${encodeURIComponent(since)}`);
-      }
+      } else setStreamUrl(null);
+    } catch {
+      setError("دریافت گفتگو انجام نشد. دوباره تلاش کنید.");
     } finally {
       loading.current = false;
     }
@@ -87,7 +92,9 @@ export function ChatWidget({ support }: { support: SupportContact }) {
 
   // Returning visitors: restore the chat (unread badge + live replies) without opening it.
   useEffect(() => {
-    if (readFlag()) void load();
+    if (!readFlag()) return;
+    const timer = setTimeout(() => void load(), 0);
+    return () => clearTimeout(timer);
   }, [load]);
 
   // Open from anywhere: openChat(), or a link with ?chat=1 (e.g. from a notification).
@@ -101,10 +108,11 @@ export function ChatWidget({ support }: { support: SupportContact }) {
     return () => window.removeEventListener(OPEN_CHAT_EVENT, onOpen);
   }, [load]);
   useEffect(() => {
-    if (searchParams.get("chat") === "1") openChat();
-  }, [searchParams]);
+    if (chatLink) openChat();
+  }, [chatLink]);
 
-  useEventStream(streamUrl, {
+  useEventStream(streamUrl ?? (signedIn ? "/api/chat/stream?watch=1" : null), {
+    available: () => void load(),
     message: (data) => {
       const m = data as ChatMessageDTO;
       setMessages((list) => {
@@ -126,19 +134,34 @@ export function ChatWidget({ support }: { support: SupportContact }) {
   });
 
   const unread = state?.unread ?? 0;
+  const hasUnread = unread > 0;
+  const lastReply = messages.findLast((m) => m.fromStaff && !m.system)?.id;
+  const inCheckout = pathname.startsWith("/checkout");
+  useEffect(() => {
+    if (signedIn && hasUnread && !open && !inCheckout) router.refresh();
+  }, [hasUnread, open, signedIn, inCheckout, router]);
+
   // Reading the open chat clears the badge and shows "seen" to support.
   useEffect(() => {
-    if (!open || unread === 0) return;
+    if (!open || !hasUnread || !lastReply || inCheckout) return;
+    let active = true;
     const markRead = () => {
       if (document.visibilityState !== "visible") return;
-      setState((s) => (s ? { ...s, unread: 0 } : s));
-      setPreview(null);
-      void markChatRead();
+      void markChatRead(lastReply).then((read) => {
+        if (read && signedIn) router.refresh();
+        if (!active) return;
+        if (!read) return void load();
+        setState((s) => (s ? { ...s, unread: 0 } : s));
+        setPreview(null);
+      }).catch(() => undefined);
     };
     markRead();
     document.addEventListener("visibilitychange", markRead);
-    return () => document.removeEventListener("visibilitychange", markRead);
-  }, [open, unread]);
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", markRead);
+    };
+  }, [open, hasUnread, lastReply, inCheckout, signedIn, router, load]);
 
   // Lock page scroll behind the full-screen chat on phones.
   useEffect(() => {
@@ -227,7 +250,7 @@ export function ChatWidget({ support }: { support: SupportContact }) {
     };
   }, [menuOpen]);
 
-  if (pathname.startsWith("/checkout")) return null;
+  if (inCheckout) return null;
 
   return (
     <>
@@ -264,7 +287,7 @@ export function ChatWidget({ support }: { support: SupportContact }) {
               onClick={openChat}
               className="max-w-64 rounded-2xl rounded-bl-md border border-line bg-white px-4 py-3 text-right text-xs leading-6 shadow-lg"
             >
-              <span className="block font-extrabold text-brand">پاسخ پشتیبانی</span>
+              <span className="block font-extrabold text-brand" role="status">پیام پشتیبانی</span>
               <span className="line-clamp-2 text-ink">{preview.body || "یک تصویر برای شما ارسال شد"}</span>
             </button>
           )}

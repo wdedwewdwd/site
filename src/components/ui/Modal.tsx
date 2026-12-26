@@ -27,7 +27,7 @@ export function Modal({ open, onClose, title, description, children, size = "md"
     document.body.style.overflow = "hidden";
     // Focus the first field so keyboard users can start typing immediately.
     const panel = panelRef.current;
-    (panel?.querySelector<HTMLElement>("input:not([type=hidden]):not([type=radio]), select, textarea") ?? panel?.querySelector<HTMLElement>("button"))?.focus();
+    (panel?.querySelector<HTMLElement>("input:not([type=hidden]):not([type=radio]):not(.hidden), select, textarea") ?? panel?.querySelector<HTMLElement>("button"))?.focus();
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
     window.addEventListener("keydown", onKey);
     return () => {

@@ -7,7 +7,7 @@ export async function GET() {
   const identity = await getChatIdentity();
   const conversation = await findCustomerConversation(identity);
   const messages = conversation
-    ? await db.chatMessage.findMany({ where: { conversationId: conversation.id }, orderBy: { createdAt: "desc" }, take: 150 })
+    ? await db.chatMessage.findMany({ where: { conversationId: conversation.id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 150 })
     : [];
   const name = identity.user ? [identity.user.firstName, identity.user.lastName].filter(Boolean).join(" ") || null : null;
 

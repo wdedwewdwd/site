@@ -7,7 +7,7 @@ import { requireStaff } from "@/lib/auth/session";
 import { audit } from "@/lib/audit";
 import { rateLimit } from "@/lib/rate-limit";
 import { idSchema, text } from "@/lib/validation";
-import { CHAT_MAX_BODY, addChatMessage, messageDTO, publishChange } from "@/lib/chat";
+import { CHAT_MAX_BODY, addChatMessage, messageDTO, publishChange, sendOrderMessage } from "@/lib/chat";
 import { CHAT_IMAGE_NAME, UPLOAD_DIR, saveChatImage } from "@/lib/uploads";
 import type { ChatActionResult } from "@/lib/chat-types";
 
@@ -15,7 +15,8 @@ const bodySchema = text(CHAT_MAX_BODY, 0);
 
 export async function staffSendChat(formData: FormData): Promise<ChatActionResult> {
   const staff = await requireStaff(["ADMIN", "SUPPORT"]);
-  const id = idSchema.safeParse(formData.get("conversationId"));
+  const fromOrder = formData.has("orderId");
+  const id = idSchema.safeParse(formData.get(fromOrder ? "orderId" : "conversationId"));
   const body = bodySchema.safeParse(formData.get("body") ?? "");
   if (!id.success) return { ok: false, error: "گفتگو یافت نشد." };
   if (!body.success) return { ok: false, error: `متن پیام حداکثر ${CHAT_MAX_BODY.toLocaleString("fa-IR")} کاراکتر است.` };
@@ -23,9 +24,16 @@ export async function staffSendChat(formData: FormData): Promise<ChatActionResul
   const image = file instanceof File && file.size > 0 ? file : null;
   if (!body.data && !image) return { ok: false, error: "متن پیام را بنویسید." };
 
-  const conversation = await db.chatConversation.findUnique({ where: { id: id.data } });
-  if (!conversation) return { ok: false, error: "گفتگو یافت نشد." };
-  if (conversation.status === "CLOSED") return { ok: false, error: "این گفتگو بسته شده است؛ برای پاسخ، ابتدا آن را دوباره باز کنید." };
+  // Only the stored buyer owns the chat. The shipping contact may be someone else.
+  const order = fromOrder ? await db.order.findUnique({
+    where: { id: id.data }, select: { number: true, userId: true, user: { select: { isActive: true } } },
+  }) : null;
+  if (fromOrder && !order?.user.isActive) return { ok: false, error: "سفارش پیدا نشد یا حساب خریدار غیرفعال است." };
+  if (!fromOrder) {
+    const conversation = await db.chatConversation.findUnique({ where: { id: id.data } });
+    if (!conversation) return { ok: false, error: "گفتگو یافت نشد." };
+    if (conversation.status === "CLOSED") return { ok: false, error: "این گفتگو بسته شده است؛ برای پاسخ، ابتدا آن را دوباره باز کنید." };
+  }
 
   const limit = await rateLimit(`staff-chat:${staff.id}`, 60, 60);
   if (!limit.ok) return { ok: false, error: "تعداد پیام‌ها زیاد است؛ چند ثانیه صبر کنید." };
@@ -37,13 +45,9 @@ export async function staffSendChat(formData: FormData): Promise<ChatActionResul
     imageName = saved.name;
   }
 
-  const message = await addChatMessage({ conversationId: conversation.id, fromStaff: true, authorId: staff.id, body: body.data, image: imageName });
-  // Signed-in customers also get a site notification for the first unread reply.
-  if (conversation.userId && conversation.customerUnread === 0) {
-    await db.notification.create({
-      data: { userId: conversation.userId, title: "پاسخ پشتیبانی در گفتگوی آنلاین", body: body.data.slice(0, 120) || "یک تصویر برای شما ارسال شد.", href: "/contact?chat=1" },
-    });
-  }
+  const message = order
+    ? await sendOrderMessage(order, staff.id, body.data, imageName)
+    : await addChatMessage({ conversationId: id.data, fromStaff: true, authorId: staff.id, body: body.data, image: imageName });
   return { ok: true, message: messageDTO(message, true) };
 }
 

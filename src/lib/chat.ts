@@ -5,7 +5,8 @@ import { db } from "./db";
 import { env, isProd } from "./env";
 import { hmac, randomToken } from "./crypto";
 import { getUser } from "./auth/session";
-import type { ChatConversation, ChatMessage } from "@/generated/prisma/client";
+import type { ChatConversation, ChatMessage, Prisma } from "@/generated/prisma/client";
+import { faDigits } from "./format";
 import type { ChatMessageDTO, CustomerChatState, StaffConversationDTO } from "./chat-types";
 
 /** Guests (not signed in) are recognised by a random httpOnly cookie; only its HMAC is stored. */
@@ -29,6 +30,7 @@ export const chatBus: EventEmitter =
   })());
 
 export const convChannel = (conversationId: string) => `conv:${conversationId}`;
+export const customerChannel = (userId: string) => `customer:${userId}`;
 export const STAFF_CHANNEL = "staff";
 
 export function publishChange(conversationId: string) {
@@ -85,12 +87,39 @@ export async function findCustomerConversation({ user, guestHash }: ChatIdentity
   const guest = guestHash ? await db.chatConversation.findUnique({ where: { guestKeyHash: guestHash } }) : null;
   if (!user) return guest;
 
-  const own = await db.chatConversation.findFirst({ where: { userId: user.id }, orderBy: { createdAt: "desc" } });
+  const own = await latestChat(db, user.id);
   // A chat started as a guest moves into the account once the customer signs in on the same browser.
-  if (guest && !guest.userId && (!own || guest.createdAt > own.createdAt)) {
-    return db.chatConversation.update({ where: { id: guest.id }, data: { userId: user.id, guestKeyHash: null } });
+  if (guest && !guest.userId && (!own || (!own.customerUnread && guest.createdAt > own.lastMessageAt))) {
+    return db.$transaction(async (tx) => {
+      await lockChatOwner(tx, user.id);
+      const current = await latestChat(tx, user.id);
+      if (current && (current.customerUnread || guest.createdAt <= current.lastMessageAt)) return current;
+      await tx.chatConversation.updateMany({
+        where: { id: guest.id, userId: null, guestKeyHash: guestHash },
+        data: { userId: user.id, guestKeyHash: null },
+      });
+      return latestChat(tx, user.id);
+    });
   }
   return own;
+}
+
+const latestChat = (tx: Prisma.TransactionClient, userId: string) =>
+  tx.chatConversation.findFirst({ where: { userId }, orderBy: { number: "desc" } });
+
+// Serialize first contact, including when both the buyer and staff start typing at once.
+async function lockChatOwner(tx: Prisma.TransactionClient, userId: string) {
+  await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+}
+
+export async function accountChat(tx: Prisma.TransactionClient, userId: string, startedFrom: string | null, reopen = false) {
+  await lockChatOwner(tx, userId);
+  const current = await latestChat(tx, userId);
+  if (current?.status === "OPEN") return current;
+  if (current && reopen) {
+    return tx.chatConversation.update({ where: { id: current.id }, data: { status: "OPEN", closedAt: null } });
+  }
+  return tx.chatConversation.create({ data: { userId, startedFrom } });
 }
 
 // ─── Messages ───────────────────────────────────────────────
@@ -142,42 +171,65 @@ export function staffConversationDTO(c: ConversationRow): StaffConversationDTO {
 export const conversationUserSelect = { select: { firstName: true, lastName: true, phone: true } } as const;
 export const messageAuthorSelect = { select: { firstName: true, lastName: true } } as const;
 
-/** Stores a message, updates the conversation's unread counters and preview, and wakes live streams. */
-export async function addChatMessage(input: {
+type MessageInput = {
   conversationId: string;
   fromStaff: boolean;
   authorId: string | null;
   body: string;
   image?: string | null;
   system?: boolean;
-}) {
+};
+
+async function storeMessage(tx: Prisma.TransactionClient, input: MessageInput, orderNumber?: number) {
   const now = new Date();
-  const preview = input.body ? input.body.slice(0, 140) : input.image ? "📷 تصویر" : "";
+  const body = orderNumber ? `سفارش شماره ${faDigits(orderNumber)}\n${input.body}`.trimEnd() : input.body;
+  const preview = body ? body.slice(0, 140) : input.image ? "📷 تصویر" : "";
   const counters = input.system
     ? {}
-    : input.fromStaff
-      ? { customerUnread: { increment: 1 }, staffUnread: 0, staffReadAt: now }
-      : { staffUnread: { increment: 1 }, customerUnread: 0, customerReadAt: now };
+    : orderNumber
+      ? { customerUnread: { increment: 1 } }
+      : input.fromStaff
+        ? { customerUnread: { increment: 1 }, staffUnread: 0, staffReadAt: now }
+        : { staffUnread: { increment: 1 } }; // Only markChatRead can acknowledge a reply.
 
-  const [message] = await db.$transaction([
-    db.chatMessage.create({
-      data: {
-        conversationId: input.conversationId,
-        fromStaff: input.fromStaff,
-        system: input.system ?? false,
-        authorId: input.authorId,
-        body: input.body,
-        image: input.image ?? null,
-        createdAt: now,
-      },
-      include: { author: messageAuthorSelect },
-    }),
-    db.chatConversation.update({
-      where: { id: input.conversationId },
-      data: { lastMessage: preview, lastMessageAt: now, ...counters },
-    }),
-  ]);
-  publishChange(input.conversationId);
+  const conversation = await tx.chatConversation.update({
+    where: { id: input.conversationId },
+    data: { lastMessage: preview, lastMessageAt: now, ...counters },
+  });
+  const message = await tx.chatMessage.create({
+    data: { ...input, body, createdAt: now },
+    include: { author: messageAuthorSelect },
+  });
+  const userId = conversation.userId;
+  if (userId && input.fromStaff && !input.system && (orderNumber || conversation.customerUnread === 1)) {
+    const href = orderNumber ? `/profile/orders/${orderNumber}?chat=1&thread=${conversation.number}` : `/contact?chat=1&thread=${conversation.number}`;
+    const data = {
+      title: orderNumber ? `پیام پشتیبانی درباره سفارش ${faDigits(orderNumber)}` : "پاسخ پشتیبانی در گفتگوی آنلاین",
+      body: input.body.slice(0, 120) || "یک تصویر برای شما ارسال شد.",
+      createdAt: now,
+    };
+    // Keep one current alert per unread order, even during a rapid exchange.
+    const updated = await tx.notification.updateMany({ where: { userId, href, readAt: null }, data });
+    if (!updated.count) await tx.notification.create({ data: { userId, href, ...data } });
+  }
+  return { message, userId };
+}
+
+/** Publish only after the message, unread badge and site notification commit together. */
+export async function addChatMessage(input: MessageInput) {
+  const { message, userId } = await db.$transaction((tx) => storeMessage(tx, input));
+  publishChange(message.conversationId);
+  if (userId) chatBus.emit(customerChannel(userId), { type: "wake" });
+  return message;
+}
+
+export async function sendOrderMessage(order: { number: number; userId: string }, authorId: string, body: string, image: string | null) {
+  const { message } = await db.$transaction(async (tx) => {
+    const chat = await accountChat(tx, order.userId, null, true);
+    return storeMessage(tx, { conversationId: chat.id, authorId, body, image, fromStaff: true }, order.number);
+  });
+  publishChange(message.conversationId);
+  chatBus.emit(customerChannel(order.userId), { type: "wake" });
   return message;
 }
 

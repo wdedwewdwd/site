@@ -7,6 +7,7 @@ import { clientIp } from "@/lib/request";
 import { phoneSchema, text } from "@/lib/validation";
 import {
   CHAT_MAX_BODY,
+  accountChat,
   addChatMessage,
   findCustomerConversation,
   getChatIdentity,
@@ -64,14 +65,11 @@ export async function sendChatMessage(formData: FormData): Promise<ChatActionRes
     const startLimit = await rateLimit(`chat-start:${identity.user?.id ?? ip}`, 5, 3600);
     if (!startLimit.ok) return { ok: false, error: "تعداد گفتگوهای جدید زیاد است؛ کمی بعد دوباره تلاش کنید." };
 
-    conversation = await db.chatConversation.create({
-      data: {
-        userId: identity.user?.id ?? null,
-        guestKeyHash: identity.user ? null : await issueGuestKey(),
-        ...guest,
-        startedFrom: startedFrom(formData.get("page")),
-      },
-    });
+    const userId = identity.user?.id;
+    const page = startedFrom(formData.get("page"));
+    conversation = userId
+      ? await db.$transaction((tx) => accountChat(tx, userId, page))
+      : await db.chatConversation.create({ data: { guestKeyHash: await issueGuestKey(), ...guest, startedFrom: page } });
   }
 
   const limit = await rateLimit(`chat-msg:${conversation.id}`, 20, 60);
@@ -97,9 +95,32 @@ export async function sendChatMessage(formData: FormData): Promise<ChatActionRes
 }
 
 /** Marks support's replies as read by the customer (drives the "seen" ticks in the admin panel). */
-export async function markChatRead() {
+export async function markChatRead(lastSeenId: string) {
+  if (typeof lastSeenId !== "string" || !lastSeenId) return false;
   const conversation = await findCustomerConversation(await getChatIdentity());
-  if (!conversation || conversation.customerUnread === 0) return;
-  await db.chatConversation.update({ where: { id: conversation.id }, data: { customerUnread: 0, customerReadAt: new Date() } });
-  publishChange(conversation.id);
+  if (!conversation || conversation.customerUnread === 0) return true;
+  const read = await db.$transaction(async (tx) => {
+    const latest = await tx.chatMessage.findFirst({
+      where: { conversationId: conversation.id, fromStaff: true, system: false },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { id: true },
+    });
+    if (latest?.id !== lastSeenId) return false;
+    const now = new Date();
+    const { count } = await tx.chatConversation.updateMany({
+      where: { id: conversation.id, customerUnread: conversation.customerUnread },
+      data: { customerUnread: 0, customerReadAt: now },
+    });
+    if (!count) return false;
+    if (conversation.userId) {
+      await tx.notification.updateMany({
+        where: { userId: conversation.userId, readAt: null, OR: [
+          { href: { endsWith: `?chat=1&thread=${conversation.number}` } }, { href: "/contact?chat=1" },
+        ] },
+        data: { readAt: now },
+      });
+    }
+    return true;
+  });
+  if (read) publishChange(conversation.id);
+  return read;
 }
